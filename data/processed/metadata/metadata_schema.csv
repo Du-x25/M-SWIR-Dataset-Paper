@@ -1,0 +1,33 @@
+Field,Level,Required,Description,Example
+Patch_ID,patch,yes,Unique patch identifier within a task,S01_0000
+Source_Scene_ID,patch,yes,Original scene identifier,S01
+Scene_Category,scene,yes,Scene category such as Urban Industrial Road or Hazy-Road,Road
+Scene_Name,scene,yes,Human-readable scene name,Road Traffic
+Task,patch,yes,Prepared benchmark task name,swir2rgb_band1
+Direction,patch,yes,Mapping direction for the task,SWIR_to_RGB
+Band,patch,yes,SWIR band index or all,1
+Band_Wavelength,patch,yes,Nominal SWIR wavelength window,1000-1050nm
+Crop_X,patch,yes,Top-left crop coordinate in x direction,0
+Crop_Y,patch,yes,Top-left crop coordinate in y direction,0
+Patch_Size,patch,yes,Patch size in pixels,256
+Split,patch,yes,Scene-disjoint split,train
+Longitude,scene,no,Longitude of acquisition site,TODO
+Latitude,scene,no,Latitude of acquisition site,TODO
+Altitude_m,scene,no,Approximate acquisition altitude in meters,TODO
+Acquisition_Time,scene,no,Local acquisition time with timezone,TODO
+Weather,scene,no,Weather category such as clear haze fog overcast,TODO
+Visibility_km,scene,no,Estimated or measured meteorological visibility,TODO
+Relative_Humidity_percent,scene,no,Relative humidity during acquisition,TODO
+Temperature_C,scene,no,Ambient temperature,TODO
+Illumination,scene,no,Illumination condition such as sunny diffuse backlit low-light,TODO
+Exposure_ms,sensor,no,Exposure time for VIS/SWIR sensors,TODO
+Gain,sensor,no,Sensor gain setting,TODO
+Solar_Zenith_deg,geometry,no,Solar zenith angle,TODO
+Solar_Azimuth_deg,geometry,no,Solar azimuth angle,TODO
+Sensor_View_Zenith_deg,geometry,no,Sensor view zenith angle,TODO
+Sensor_View_Azimuth_deg,geometry,no,Sensor view azimuth angle,TODO
+Surface_Material,scene,no,Dominant surface materials in the patch or scene,TODO
+Surface_Moisture,scene,no,Dry wet or mixed surface condition,TODO
+Shadow_Condition,scene,no,Shadow condition such as none partial strong,TODO
+Registration_RMSE_px,pair,no,Checkpoint RMSE in pixels,TODO
+Max_Registration_Error_px,pair,no,Maximum checkpoint registration error in pixels,TODO

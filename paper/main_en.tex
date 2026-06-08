@@ -1,0 +1,338 @@
+% Derived English draft only.
+% The current master manuscript is paper/main.tex, written in Chinese.
+% Do not use this file to replace the original figures, formulas, tables, or
+% Sections 3--4 until the Chinese logic draft has been approved.
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\graphicspath{{figures/}}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+
+\newcommand{\safeincludegraphics}[2]{%
+  \IfFileExists{figures/#1}{\includegraphics[width=\textwidth]{#1}}{%
+  \fbox{\parbox[c][4.2cm][c]{0.92\linewidth}{\centering #2\\[0.4em]\texttt{\detokenize{#1}}}}}
+}
+
+\title{\textbf{M-SWIR: A Multi-Band SWIR--RGB Paired Dataset and Benchmark Protocol for Low-Visibility SWIR-to-RGB Colorization}}
+\author{Author Name$^{1,*}$, Author Name$^{1}$, Author Name$^{2}$\\
+\small $^{1}$ University of Science and Technology of China, Hefei, China\\
+\small $^{2}$ Affiliation to be completed\\
+\small $^{*}$ Correspondence: email@example.com}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Optical remote-sensing and ground-view imaging are often degraded by haze, aerosols, humidity, shadows and non-uniform illumination. Visible RGB images preserve human-interpretable colour, but their contrast and colour fidelity can collapse under low-visibility conditions. Short-wave infrared (SWIR) imaging, especially in the 0.9--1.7 $\mu$m range, provides longer-wavelength observations that are less affected by small-particle scattering in many atmospheric settings and are sensitive to material-specific reflectance and absorption. These properties make multi-band SWIR a physically meaningful input for SWIR-to-RGB colorization, but supervised colorization requires paired, registered and well-documented SWIR--RGB data. Here we present M-SWIR, a paired dataset and benchmark protocol for multi-band SWIR-to-RGB colorization. The current dataset contains seven source scenes covering urban buildings, industrial facilities and road traffic, with one RGB image and five narrow SWIR bands per scene: 1000--1050, 1050--1100, 1225--1275, 1525--1575 and 1575--1625 nm. After registration, normalization and synchronized patching, the dataset provides 42 unique raw images and 1130 paired $256\times256$ patches with a scene-disjoint train/validation/test split. We further define a reproducible processing pipeline, an expanded physical metadata schema, non-learning and learning baseline protocols, and evaluation metrics covering pixel, structural, colour and edge fidelity. The present manuscript reports the dataset construction, quality-control statistics and benchmark design; full SWIR-to-RGB learned-model results, low-visibility supplemental scenes and the final data DOI are marked as release-stage items to be completed before submission.
+\end{abstract}
+
+\textbf{Keywords:} short-wave infrared; SWIR; RGB; paired dataset; low visibility; haze; image colorization; benchmark; remote sensing
+
+\section{Introduction}
+
+Low-visibility optical imaging is a persistent bottleneck in remote sensing, traffic monitoring, industrial inspection and long-range ground observation. Haze, fog, aerosols and water vapour alter the radiance received by a sensor through atmospheric scattering, path radiance and wavelength-dependent transmittance. In visible RGB images, these effects often appear as reduced contrast, colour shift, weak edges and loss of distant structure. A model trained only on clear RGB scenes therefore has little reason to behave reliably when the atmosphere, illumination and surface state change.
+
+SWIR imaging provides a complementary route because its image formation remains largely reflective, as in visible imaging, while using longer wavelengths than the visible spectrum. Classical atmospheric optics predicts weaker Rayleigh scattering at longer wavelengths, with a wavelength dependence that motivates the use of near-infrared and SWIR bands for structure recovery in certain low-visibility conditions \cite{mccartney1976,bohren1983}. At the same time, surface materials such as vegetation, asphalt, concrete, glass, water-bearing surfaces and metals can show different reflectance or absorption behaviour across SWIR bands. A useful SWIR-to-RGB colorization dataset should therefore not treat SWIR merely as a grey image; it should record the full sun--atmosphere--surface--sensor chain that explains why a given scene and wavelength are informative.
+
+Existing visible--infrared datasets have advanced multispectral perception, but many are not organized around multi-band SWIR-to-RGB colorization. Datasets such as KAIST and LLVIP are valuable for visible--thermal pedestrian or low-light perception \cite{hwang2015,jia2021}, whereas the infrared modality is physically different from reflective SWIR. Aerial and driving datasets support visible-to-infrared translation or robust detection \cite{razakarivony2016,aviid2023,jin2025rasmd}, but they usually provide either one infrared channel, limited narrow-band control, or a task organization that does not directly test whether multiple SWIR bands reduce the one-to-many uncertainty of RGB colour recovery. Prior SWIR synthesis and colorization work further shows the feasibility of paired image translation \cite{rout2019,chen2025}, but dataset-level support for scene-disjoint SWIR-to-RGB benchmarks remains limited.
+
+M-SWIR addresses this gap as a dataset-and-protocol paper rather than as a finished colorization method paper. The current release establishes the paired imaging system, scene-level organization, five-band SWIR coverage, processing pipeline, metadata schema and benchmark layout needed for later low-visibility colorization methods. The central argument is: \emph{for physically grounded SWIR-to-RGB colorization under complex degradation, the dataset must encode wavelength, atmosphere, surface material, imaging geometry and split provenance as first-class information, not as afterthoughts.}
+
+The contributions of this manuscript are:
+\begin{enumerate}[leftmargin=1.6em]
+  \item We construct a multi-band SWIR--RGB paired dataset containing seven source scenes, five narrow SWIR bands per scene, 42 unique raw images and 1130 registered paired patches.
+  \item We define a physics-first acquisition and metadata protocol for extending the dataset toward haze and low-visibility scenes, including weather, visibility, humidity, illumination, geometry, exposure, gain, material and registration-error fields.
+  \item We implement a reproducible processing layout from raw scenes to SWIR-to-RGB task folders, release metadata and benchmark-ready outputs, while retaining RGB-to-SWIR results only as auxiliary reverse checks.
+  \item We specify a Remote Sensing-style benchmark protocol with scene-disjoint splits, single-band and five-band SWIR-to-RGB inputs, baseline families and metrics including PSNR, SSIM, MAE, CIEDE2000 and edge consistency.
+\end{enumerate}
+
+\section{Physical Rationale and Acquisition Design}
+
+\subsection{Low-visibility imaging chain}
+
+Figure~\ref{fig:physics_chain} summarizes the physical chain that motivates M-SWIR. Solar irradiance reaches the scene after wavelength-dependent atmospheric transmission and scattering; the surface then modulates the incident radiance through material reflectance, absorption, moisture state and geometry; finally, RGB and SWIR sensors record different spectral responses. A SWIR-to-RGB benchmark must therefore document not only the image pair, but also the acquisition conditions that affect the mapping between SWIR intensity and visible colour.
+
+\begin{figure}[H]
+  \centering
+  \safeincludegraphics{fig1_physics_chain.png}{Physics chain figure placeholder}
+  \caption{Physics-first rationale for M-SWIR. The planned low-visibility extension records variables from the solar--atmosphere--surface--sensor chain so that later SWIR-to-RGB models can be interpreted against haze, humidity, illumination, geometry, sensor settings and material response.}
+  \label{fig:physics_chain}
+\end{figure}
+
+This framing leads to two dataset design choices. First, scene selection should include materials whose SWIR response is expected to differ, such as asphalt, vegetation, glass, concrete and metal. Second, the dataset should record atmospheric and acquisition variables that can later explain domain shift: longitude, latitude, time, visibility, relative humidity, temperature, illumination, solar and view geometry, exposure, gain and registration quality.
+
+\subsection{Imaging system}
+
+The visible channel uses a PCO panda 4.2 sCMOS RGB camera with a $2048\times2048$ sensor, 16-bit acquisition and $6.5~\mu$m pixel pitch, paired with a Schneider 50 mm lens. The SWIR channel uses a Xenics Bobcat 640 GigE InGaAs camera covering approximately 0.9--1.7 $\mu$m, with $640\times512$ resolution and $20~\mu$m pixel pitch. A 50 mm SWIR-optimized lens and an electric filter wheel are used to capture narrow SWIR bands. The RGB and SWIR cameras are mounted on a rigid co-axial platform to reduce viewpoint differences before software registration.
+
+The five SWIR bands are:
+\begin{itemize}[leftmargin=1.6em]
+  \item Band 1: 1000--1050 nm;
+  \item Band 2: 1050--1100 nm;
+  \item Band 3: 1225--1275 nm;
+  \item Band 4: 1525--1575 nm;
+  \item Band 5: 1575--1625 nm.
+\end{itemize}
+
+These windows were selected to sample the SWIR range while avoiding the most severe atmospheric absorption intervals and retaining bands with material-response differences useful for later colorization and band-selection studies. The manuscript currently reports the nominal band windows; final submission should additionally include measured filter transmittance curves when available.
+
+\subsection{Scene rationale}
+
+The current dataset contains three scene families. Urban-building scenes contain glass, concrete, walls, window frames and shadow boundaries, making them useful for testing cross-sensor registration and local colour recovery. Industrial-facility scenes contain metal roofs, pipes, equipment shells and regular geometric structures, which provide strong edges and material-specific SWIR responses. Road-traffic scenes contain asphalt, vehicles, signs, vegetation and long-range structure, making them the most direct bridge to haze, fog, wet-road and low-visibility extensions.
+
+The next supplemental acquisition round should add two to four low-visibility scenes: a hazy road or traffic scene, a hazy urban-building scene, and optionally a hazy industrial scene or a matched clear-weather view. These scenes are not counted as completed data in the current statistics. They are treated as a planned extension and should only be moved into the main benchmark once the same registration, metadata and split rules have been applied.
+
+\section{Dataset Construction}
+
+\subsection{Current data record}
+
+The current M-SWIR record contains seven source scenes. Each scene has one RGB image and five corresponding SWIR images, yielding 42 unique raw images. After alignment and synchronized patching, the dataset contains 1130 paired $256\times256$ patches. Table~\ref{tab:scene_stats} lists the current scene-level statistics.
+
+\begin{table}[H]
+\centering
+\caption{Current M-SWIR scene statistics. Patch counts are based on $256\times256$ synchronized crops. The split is scene-disjoint: S01, S03, S05, S06 and S07 for training, S04 for validation, and S02 for testing.}
+\label{tab:scene_stats}
+\small
+\begin{tabularx}{\textwidth}{c l c c c}
+\toprule
+\textbf{Scene} & \textbf{Category} & \textbf{Aligned size} & \textbf{Patches} & \textbf{Split} \\
+\midrule
+S01 & Urban building & $5796\times3523$ & 286 & Train \\
+S02 & Urban building & $4896\times2659$ & 190 & Test \\
+S03 & Industrial facility & $4090\times1538$ & 90 & Train \\
+S04 & Industrial facility & $3706\times1560$ & 84 & Val \\
+S05 & Road traffic & $6885\times1539$ & 156 & Train \\
+S06 & Road traffic & $5003\times1536$ & 114 & Train \\
+S07 & Road traffic & $10820\times1495$ & 210 & Train \\
+\midrule
+\textbf{Total} & -- & -- & \textbf{1130} & 856/84/190 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Figure~\ref{fig:dataset_overview} gives the same statistics as a figure-level overview. The important point is that the split is defined at the source-scene level. Patch-level random splitting is not used because patches from the same original scene are spatially correlated and would cause leakage between training and testing.
+
+\begin{figure}[H]
+  \centering
+  \safeincludegraphics{fig4_dataset_overview.png}{Dataset overview placeholder}
+  \caption{Dataset overview. M-SWIR currently contains seven source scenes, five SWIR bands, 42 unique raw images and 1130 paired patches. Supplemental haze scenes are planned and must remain scene-disjoint.}
+  \label{fig:dataset_overview}
+\end{figure}
+
+\subsection{Processing pipeline}
+
+Figure~\ref{fig:pipeline} shows the reproducible processing protocol implemented in the repository. The pipeline follows:
+\[
+\text{raw scenes} \rightarrow \text{registration} \rightarrow \text{normalization} \rightarrow \text{synchronized patching} \rightarrow \text{SWIR-to-RGB tasks} \rightarrow \text{metadata} \rightarrow \text{release package} \rightarrow \text{benchmark}.
+\]
+
+\begin{figure}[H]
+  \centering
+  \safeincludegraphics{fig3_processing_pipeline.png}{Processing pipeline placeholder}
+  \caption{Reproducible processing pipeline. The primary outputs are \texttt{swir2rgb\_band1}--\texttt{swir2rgb\_band5} and \texttt{swir2rgb\_5band}. RGB-to-SWIR folders are retained only as auxiliary reverse checks.}
+  \label{fig:pipeline}
+\end{figure}
+
+For single-band pix2pix-style tasks, each sample is stored as a paired image in which the SWIR input is placed on the left and the RGB target is placed on the right. For the five-band task, the SWIR stack is stored as a multi-channel array with an RGB target image, because standard paired-image translation loaders are not sufficient for five-channel inputs. Every generated patch is linked back to the source scene, band, crop coordinate, task, direction and split through the metadata table.
+
+\subsection{Physical metadata schema}
+
+The metadata schema expands the earlier patch-only description into a scene- and sensor-aware record. Required fields include \texttt{Patch\_ID}, \texttt{Source\_Scene\_ID}, \texttt{Scene\_Category}, \texttt{Task}, \texttt{Direction}, \texttt{Band}, \texttt{Band\_Wavelength}, \texttt{Crop\_X}, \texttt{Crop\_Y}, \texttt{Patch\_Size} and \texttt{Split}. Optional but recommended fields include longitude, latitude, altitude, acquisition time, weather, visibility, humidity, temperature, illumination, exposure, gain, solar/view geometry, surface material, surface moisture, shadow condition, registration RMSE and maximum registration error.
+
+At the time of this draft, historical scenes still contain several TODO physical fields because the laboratory acquisition log has not yet been fully reconciled with the image folders. The schema and \texttt{scene\_conditions\_template.csv} are included so that missing fields can be filled before public release and so that the low-visibility supplemental scenes are collected under a fixed protocol rather than by ad hoc notes.
+
+\section{Quality Control and Technical Validation}
+
+\subsection{Registration and image quality}
+
+Cross-sensor registration is a central quality requirement for supervised SWIR-to-RGB colorization. Figure~\ref{fig:registration} provides an existing registration visualization, and Table~\ref{tab:quality} summarizes band-level image quality metrics. Signal-to-noise ratio (SNR) is computed as $20\log_{10}(\mu/\sigma)$ from image mean $\mu$ and standard deviation $\sigma$; entropy is computed from the 8-bit grey histogram; average gradient is computed from first-order horizontal and vertical differences.
+
+\begin{figure}[H]
+  \centering
+  \safeincludegraphics{fig4_registration.png}{Registration visualization placeholder}
+  \caption{Example RGB/SWIR registration visualization. The current figure supports qualitative inspection of edge alignment. A scene- and band-level control-point table with checkpoint RMSE and maximum error remains a required release-stage addition.}
+  \label{fig:registration}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Mean image-quality statistics over the seven current scenes. The RMSE column reports the registration target used in the current draft; final submission should replace this target with measured checkpoint statistics for each scene and band.}
+\label{tab:quality}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Band} & \textbf{Registration RMSE (px)} & \textbf{SNR (dB)} & \textbf{Entropy} & \textbf{Avg. gradient} \\
+\midrule
+B1 (1000--1050 nm) & TODO measured, target $\leq 1.0$ & 12.22 & 6.58 & 1.49 \\
+B2 (1050--1100 nm) & TODO measured, target $\leq 1.0$ & 12.33 & 6.54 & 1.40 \\
+B3 (1225--1275 nm) & TODO measured, target $\leq 1.0$ & 14.88 & 5.95 & 0.98 \\
+B4 (1525--1575 nm) & TODO measured, target $\leq 1.0$ & 13.24 & 6.24 & 1.23 \\
+B5 (1575--1625 nm) & TODO measured, target $\leq 1.0$ & 15.12 & 5.91 & 1.01 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Material response}
+
+The multi-band design is intended to expose differences in material response rather than only to increase input dimensionality. Figure~\ref{fig:spectral_curves} shows representative region-of-interest responses across the five bands. These curves should be treated as exploratory source-data evidence; the next revision should add the ROI definition table, material masks or coordinates, and uncertainty summaries so that the material-response claim is fully auditable.
+
+\begin{figure}[H]
+  \centering
+  \safeincludegraphics{fig5_spectral_curves.png}{Spectral curve figure placeholder}
+  \caption{Representative material-response curves across the five SWIR bands. The figure motivates multi-band inputs for later colorization and band-selection studies.}
+  \label{fig:spectral_curves}
+\end{figure}
+
+\section{SWIR-to-RGB Benchmark Protocol}
+
+\subsection{Task formulation}
+
+The primary task is paired SWIR-to-RGB colorization. Given a registered SWIR input $x$ and RGB target $y$, a model learns $f_{\theta}:x\mapsto y$. For single-band tasks, $x$ is one grey SWIR band replicated or loaded as a single channel. For the five-band task, $x=[x_1,x_2,x_3,x_4,x_5]$ is a stacked SWIR input. The output is always a three-channel RGB image.
+
+The maintained task folders are:
+\begin{itemize}[leftmargin=1.6em]
+  \item \texttt{tasks/swir2rgb\_band1} to \texttt{tasks/swir2rgb\_band5};
+  \item \texttt{tasks/swir2rgb\_5band};
+  \item auxiliary \texttt{rgb2swir\_*} folders retained for historical reverse-task checks.
+\end{itemize}
+
+\subsection{Baseline families and metrics}
+
+The benchmark is designed around four baseline families. First, \textit{GrayRep} is a non-learning baseline that replicates the SWIR grey input into three RGB channels. Second, U-Net or ResUNet provides a supervised reconstruction baseline \cite{ronneberger2015unet}. Third, pix2pix provides a paired conditional-GAN baseline \cite{pix2pix}. Fourth, a lightweight five-band model should test whether multiple SWIR bands reduce the ambiguity of SWIR-to-RGB mapping.
+
+Metrics should cover pixel fidelity, structure, colour and edge consistency. The maintained metric set is PSNR, SSIM \cite{wang2004ssim}, MAE, CIEDE2000 \cite{luo2001ciede2000} and edge consistency. LPIPS \cite{zhang2018lpips} can be added when the required PyTorch dependency is available, but it is not required for the current lightweight metric script.
+
+\begin{figure}[H]
+  \centering
+  \safeincludegraphics{fig6_benchmark_design.png}{Benchmark design placeholder}
+  \caption{SWIR-to-RGB benchmark design. Numerical cells are intentionally left for the completed benchmark run. Standard scene-disjoint metrics and supplemental low-visibility stress-test metrics should be reported separately.}
+  \label{fig:benchmark_design}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Planned main SWIR-to-RGB benchmark table. Dashes indicate values that must be filled after training and evaluating the corresponding baselines.}
+\label{tab:swir2rgb_planned}
+\small
+\begin{tabular}{l l c c c c c}
+\toprule
+\textbf{Input} & \textbf{Baseline} & \textbf{PSNR} & \textbf{SSIM} & \textbf{MAE} & \textbf{CIEDE2000} & \textbf{Edge consistency} \\
+\midrule
+B1 & GrayRep & -- & -- & -- & -- & -- \\
+B1 & pix2pix & -- & -- & -- & -- & -- \\
+B2 & pix2pix & -- & -- & -- & -- & -- \\
+B3 & pix2pix & -- & -- & -- & -- & -- \\
+B4 & pix2pix & -- & -- & -- & -- & -- \\
+B5 & pix2pix & -- & -- & -- & -- & -- \\
+5 bands & ResUNet / lightweight model & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Auxiliary reverse-task evidence}
+
+The existing RGB-to-SWIR pix2pix results are retained as auxiliary evidence that the paired data can support cross-spectral supervised learning. They should not be presented as the central application of M-SWIR because the main scientific direction is SWIR-to-RGB colorization under complex degradation. Table~\ref{tab:rgb2swir_aux} reports the existing reverse-task metrics.
+
+\begin{table}[H]
+\centering
+\caption{Existing auxiliary RGB-to-SWIR reverse-task results. These values validate the earlier paired-translation pipeline but are not the main benchmark of the revised manuscript.}
+\label{tab:rgb2swir_aux}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Target} & \textbf{PSNR (dB)} & \textbf{SSIM} & \textbf{MAE} & \textbf{Test samples} \\
+\midrule
+SWIR Band 1 & 17.40 & 0.7874 & 33.83 & 190 \\
+SWIR Band 3 & 24.67 & 0.8872 & 14.37 & 190 \\
+SWIR Band 5 & 21.56 & 0.8420 & 21.64 & 190 \\
+All 5 bands jointly & 14.54 & 0.4601 & 44.55 & 380 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Release Package and Reuse}
+
+The public release is planned as a two-part record. GitHub stores the code, manuscript, documentation, metadata schema and small CSV templates. A data repository such as Figshare or Zenodo should store the raw images, processed task folders, metadata, release manifest, checksums, README and license. This split avoids using GitHub as a large-file data store while keeping the analysis and paper workflow version-controlled.
+
+The release package should contain:
+\begin{itemize}[leftmargin=1.6em]
+  \item \texttt{raw/}: original scene-level RGB and five-band SWIR files;
+  \item \texttt{tasks/swir2rgb\_*}: primary benchmark task folders;
+  \item \texttt{tasks/rgb2swir\_*}: auxiliary reverse-task folders if retained;
+  \item \texttt{metadata/metadata.csv}, \texttt{metadata\_schema.csv}, \texttt{scene\_conditions\_template.csv} and \texttt{scene\_stats.csv};
+  \item \texttt{release\_manifest.json}, \texttt{checksums.sha256}, \texttt{README.md} and \texttt{LICENSE}.
+\end{itemize}
+
+This release design follows current journal expectations that supporting data should be placed in a repository with a persistent identifier, explicit metadata and reusable file descriptions. Before submission, the DOI, final license and checksum file must be inserted into the manuscript and repository documentation.
+
+\section{Discussion}
+
+M-SWIR is deliberately positioned as a dataset and benchmark foundation. The present version is useful because it fixes the scene-disjoint split, five-band SWIR coverage, task organization and metadata schema before the colorization method becomes the focus. This matters for the planned research line: a diffusion or GAN model trained on weakly documented, patch-leaking or physically ambiguous data would be difficult to interpret even if the generated colours looked plausible.
+
+The current draft also has clear boundaries. First, the dataset scale is modest: seven source scenes and 1130 paired patches are sufficient for protocol development and baseline testing, but not for broad claims about all remote-sensing environments. Second, low-visibility scenes are not yet included in the completed statistics; they are specified as a targeted supplemental acquisition round. Third, registration precision is currently supported by visual overlays and a target threshold, but the release-grade manuscript must include actual control-point and checkpoint statistics per scene and band. Fourth, the main SWIR-to-RGB benchmark table is a protocol table until training and evaluation are completed.
+
+Diffusion models are a promising later direction because image-conditioned diffusion can model multimodal colour distributions more naturally than a deterministic regression model or a simple conditional GAN \cite{ho2020ddpm,rombach2022latentdiffusion}. However, diffusion should remain future work in this dataset paper unless the training budget, baselines, ablations and evaluation pipeline are complete. For the next manuscript round, the more urgent task is to finish the low-visibility acquisition and produce reproducible baseline metrics.
+
+\section{Data and Code Availability}
+
+The code, manuscript source, metadata templates, acquisition protocol, benchmark protocol and figure-generation scripts are available at \url{https://github.com/Du-x25/M-SWIR-Dataset-Paper}. The complete raw and processed M-SWIR image data will be deposited in Figshare or Zenodo before manuscript submission. The final repository DOI is currently \texttt{[DOI to be inserted]}. The deposited record should include raw RGB/SWIR scene images, processed SWIR-to-RGB task folders, metadata files, release manifest, checksums, README and license. Raw and processed image files are intentionally not stored in GitHub because of file-size constraints and long-term data-preservation requirements.
+
+\section{Conclusions}
+
+We present M-SWIR as a multi-band SWIR--RGB paired dataset and benchmark protocol for physically grounded SWIR-to-RGB colorization. The current dataset provides seven source scenes, five SWIR narrow bands, 42 unique raw images, 1130 paired patches and a scene-disjoint split. More importantly, the revised workflow makes wavelength, atmosphere, material, geometry, sensor settings, registration quality and data-release provenance explicit parts of the research object. Completing the low-visibility supplemental acquisition, measured registration-error table and SWIR-to-RGB benchmark metrics will turn this draft from a dataset construction report into a Remote Sensing-style SCI manuscript with a defensible data and evaluation story.
+
+\section*{Author Contributions}
+Conceptualization, TODO; methodology, TODO; software, TODO; data curation, TODO; formal analysis, TODO; writing--original draft, TODO; writing--review and editing, TODO; supervision, TODO. All authors have read and agreed to the submitted version of the manuscript.
+
+\section*{Funding}
+Funding information to be completed.
+
+\section*{Acknowledgments}
+The authors thank the laboratory members who supported the imaging-system setup, data acquisition and manuscript discussion. Specific acknowledgments should be completed before submission.
+
+\section*{Conflicts of Interest}
+The authors declare no conflict of interest.
+
+\appendix
+\section{Release-stage TODO checklist}
+
+\begin{table}[H]
+\centering
+\caption{Items that must be completed before formal submission.}
+\label{tab:todo}
+\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Item} & \textbf{Required action} \\
+\midrule
+Low-visibility scenes & Acquire 2--4 haze/fog/low-visibility scenes under the physical metadata protocol, or remove low-visibility stress-test claims from the main Results. \\
+Registration statistics & Add per-scene, per-band control-point count, checkpoint count, RMSE and maximum error. \\
+SWIR-to-RGB benchmark & Train and evaluate GrayRep, pix2pix, U-Net/ResUNet and five-band baselines with the maintained metric script. \\
+Data DOI & Deposit the full release package in Figshare or Zenodo and replace the DOI placeholder. \\
+License and checksums & Add final license file and \texttt{checksums.sha256} for the public data package. \\
+Source data & Export CSV files underlying all quantitative figures and tables. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\bibliographystyle{unsrt}
+\bibliography{refs}
+
+\end{document}

@@ -1,4 +1,4 @@
-\documentclass[a4paper, 11pt]{article}
+﻿\documentclass[a4paper, 11pt]{article}
 
 % ----------------------------------------------------
 % 宏包引入
@@ -35,7 +35,7 @@
 % 辅助命令：缺图时仍可编译
 % ----------------------------------------------------
 \newcommand{\safeincludegraphics}[2]{%
-    \IfFileExists{#1}{\includegraphics[width=\textwidth]{#1}}{%
+    \IfFileExists{figures/#1}{\includegraphics[width=\textwidth]{#1}}{%
     \fbox{\parbox[c][4.2cm][c]{0.92\linewidth}{\centering #2\\[0.4em]\texttt{\detokenize{#1}}}}}
 }
 
@@ -426,6 +426,20 @@ M-SWIR 数据集拟上传至 Figshare 存储库（DOI: \textbf{[在此处插入 
 
 对于 SWIR$\rightarrow$RGB 彩色化任务，建议同时采用像素级、结构级和颜色级指标进行评价。像素级指标可使用 PSNR 和 MAE，结构级指标可使用 SSIM~\cite{wang2004ssim}，颜色级指标可进一步采用颜色直方图相似度或感知质量指标。需要强调的是，该基准协议用于定义数据集的主要使用方向；当前版本首先完成数据构建、质量验证和任务协议整理，完整 SWIR$\rightarrow$RGB 模型结果可作为后续 benchmark 扩展。
 
+\subsection{SWIR 到 RGB 非学习基线验证}
+为给后续学习型彩色化模型提供明确下限，本文首先构建不含可学习参数的灰度复制基线。对于每个测试样本，将单波段 SWIR 输入直接复制到 RGB 三个通道，作为预测 RGB 图像，并与配准后的真实 RGB 图像计算 PSNR、SSIM、MAE、CIEDE2000 颜色差和边缘一致性。该实验不用于证明模型性能，而是用于量化“仅依靠单波段灰度强度直接映射到 RGB”与真实可见光颜色之间的差距。
+
+\input{tables/swir2rgb_grayrep_smoke.tex}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig_swir2rgb_grayrep_smoke.png}
+    \caption{SWIR$\rightarrow$RGB 非学习灰度复制基线的定性示例。前三列展示师兄波段优选工作中重点关注的 B1、B2 和 B4 输入，第四列为 B1 灰度复制得到的预测 RGB，最后两列为真实 RGB 与误差图。该结果展示了 SWIR 图像在结构上与 RGB 存在对应关系，但灰度复制无法恢复真实颜色，因此需要进一步的学习型彩色化模型。}
+    \label{fig:swir2rgb_grayrep_smoke}
+\end{figure}
+
+从表~\ref{tab:swir2rgb_grayrep_smoke} 可见，非学习灰度复制基线在 scene-disjoint 测试集上的 PSNR 仅为 9.05--10.49 dB，SSIM 约为 0.30，CIEDE2000 颜色差仍然较高。这说明当前数据集中的 SWIR patch 与 RGB patch 在空间结构上具备可对齐关系，但单波段灰度强度本身不足以直接恢复可见光颜色。该结果为后续补充 pix2pix、ResNet/ResUNet 和多波段输入模型提供了必要的低基线参照，也与师兄工作中关于“同灰度、异颜色”映射不确定性的论述一致。
+
 \subsection{辅助反向任务验证：RGB 到 SWIR 图像翻译}
 除推荐的 SWIR$\rightarrow$RGB 彩色化协议外，本文保留现有 RGB$\rightarrow$SWIR 图像翻译结果作为辅助反向验证。该实验的作用是检查数据集是否能够支撑配对跨模态映射学习，而不是作为本文的主要应用方向。实验采用经典的配对图像翻译模型 pix2pix~\cite{pix2pix}，输入为 $256\times256$ 的 RGB patch，目标为对应的单波段 SWIR patch 或多波段 SWIR 目标。
 
@@ -494,6 +508,33 @@ M-SWIR 数据集拟上传至 Figshare 存储库（DOI: \textbf{[在此处插入 
         \bottomrule
     \end{tabular}}
 \end{table}
+
+\subsection{下一轮需补充的主实验设计}
+为了使本文从“数据整理说明”进一步成为具有说服力的数据集论文，后续实验应继续围绕 SWIR$\rightarrow$RGB 主任务展开，而不是回到以 RGB$\rightarrow$SWIR 反向任务作为核心结果。本文已完成非学习灰度复制基线，用于建立单波段 SWIR 直接映射到 RGB 的性能下限；下一轮需要重点补充学习型模型和复杂场景验证。补充实验的目标不是堆叠复杂模型，而是回答四个与数据集价值直接相关的问题：多波段 SWIR 是否比单波段更有利于 RGB 颜色恢复；scene-disjoint 划分是否能避免 patch 级泄漏造成的性能高估；低能见度场景是否能体现 SWIR 的结构保持优势；不同材料区域是否呈现可解释的波段响应差异。
+
+具体而言，建议在后续版本中补充表~\ref{tab:future_experiments} 所列实验。正式论文中应将这些实验结果与图~\ref{fig:samples}、图~\ref{fig:registration_overlay}、图~\ref{fig:band_response} 和图~\ref{fig:qualitative} 对应起来，使数据采集、数据处理、质量验证和模型验证形成闭环。
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{下一轮需补充的实验与对应论证目的}
+    \label{tab:future_experiments}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.0cm}}
+        \toprule
+        \textbf{实验模块} & \textbf{输入/对照设置} & \textbf{回答的问题} & \textbf{建议指标/图表} \\
+        \midrule
+        非学习基线（已完成初步） & 单波段 SWIR 灰度复制到 RGB & 不训练模型时，SWIR 输入与目标 RGB 的颜色和结构差距有多大 & PSNR、SSIM、MAE、CIEDE2000、误差图 \\
+        单波段 SWIR$\rightarrow$RGB & Band 1--Band 5 分别作为输入 & 不同波长位置对颜色恢复和边缘保持的贡献是否不同 & 指标柱状图、定性对比图 \\
+        五波段 SWIR$\rightarrow$RGB & 5 个 SWIR 波段堆叠输入 & 多波段输入是否降低“同灰度、异颜色”的映射不确定性 & 单波段 vs 五波段表格、热力图 \\
+        scene-disjoint 验证 & 原始场景划分与 patch 随机划分对比 & 随机 patch 划分是否高估模型性能 & 两种划分下的指标对比 \\
+        低能见度补采验证 & 雾霾/低能见度道路、建筑或工业场景 & RGB 退化时，SWIR 是否保留更稳定结构信息 & 低能见度定性图、边缘一致性 \\
+        材料 ROI 分析 & 建筑、道路、植被、金属等区域 & 多波段响应差异是否具有物理可解释性 & ROI 响应曲线、材料响应表 \\
+        配准误差复核 & 各场景、各波段控制点与检查点 & 像素级配对是否足以支撑监督式彩色化 & RMSE、最大误差、局部放大图 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+在模型选择上，建议正文主实验先固定为灰度复制基线、U-Net/ResUNet、pix2pix 和一个轻量五波段输入模型。扩散模型可作为后续复杂退化彩色化方法的方向，在本文讨论部分提出，但不建议在本数据集论文中作为主结果强行展开，否则会显著拉长实验周期并削弱数据集论文的主线。
 
 % ----------------------------------------------------
 % 5 使用说明

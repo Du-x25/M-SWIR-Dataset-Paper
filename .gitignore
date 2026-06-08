@@ -37,12 +37,15 @@ runs/
 results/
 checkpoints/
 logs/
+experiments/work/
+experiments/results/
 
 # Third-party or temporary folders
 third_party/
 external/
 tmp/
 temp/
+.tmp_*/
 
 # OS / editor
 .DS_Store

@@ -1,0 +1,48 @@
+{
+  "name": "swir2rgb_benchmark_v0",
+  "paper_role": "dataset-paper benchmark scaffold",
+  "primary_task": "SWIR_to_RGB",
+  "split_policy": {
+    "type": "scene-disjoint",
+    "train": ["S01", "S03", "S05", "S06", "S07"],
+    "val": ["S04"],
+    "test": ["S02"]
+  },
+  "bands": {
+    "B1": "1000-1050 nm",
+    "B2": "1050-1100 nm",
+    "B3": "1225-1275 nm",
+    "B4": "1525-1575 nm",
+    "B5": "1575-1625 nm",
+    "senior_paper_triplet": ["B1", "B2", "B4"]
+  },
+  "baselines": [
+    {
+      "name": "grayrep",
+      "status": "smoke-test",
+      "description": "Replicate single-band SWIR grayscale input into RGB channels without learning."
+    },
+    {
+      "name": "pix2pix_unet256_single_band",
+      "status": "planned",
+      "description": "Single-band paired image translation baseline."
+    },
+    {
+      "name": "resnet9_triplet_b124",
+      "status": "planned",
+      "description": "Three-band B1/B2/B4 input inspired by the senior paper's band-selection result."
+    },
+    {
+      "name": "resunet_5band",
+      "status": "planned",
+      "description": "Five-band input baseline for data-value validation."
+    },
+    {
+      "name": "diffusion_swir2rgb",
+      "status": "future",
+      "description": "Future complex-degradation method direction, not the first dataset-paper baseline."
+    }
+  ],
+  "metrics": ["PSNR", "SSIM", "MAE", "CIEDE2000", "edge_consistency", "LPIPS_optional"]
+}
+

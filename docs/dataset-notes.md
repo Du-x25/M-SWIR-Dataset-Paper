@@ -44,9 +44,6 @@
 - `rgb2swir_band3`
 - `rgb2swir_band5`
 - `rgb2swir_5band`
-
-这些任务是当前已经整理出的 RGB-to-SWIR 辅助反向验证数据。修订后论文的主任务方向为 SWIR-to-RGB 彩色化，建议后续补充：
-
 - `swir2rgb_band1`
 - `swir2rgb_band2`
 - `swir2rgb_band3`
@@ -54,13 +51,16 @@
 - `swir2rgb_band5`
 - `swir2rgb_5band`
 
-其中单波段任务用于分析不同波长对 RGB 颜色恢复的影响，五波段任务用于验证多波段输入是否降低 SWIR-to-RGB 的映射不确定性。
+其中 `swir2rgb_*` 是论文下一版的主任务方向；单波段任务用于分析不同波长对 RGB 颜色恢复的影响，五波段任务用于验证多波段输入是否降低 SWIR-to-RGB 的映射不确定性。`rgb2swir_*` 仅作为辅助反向验证和历史兼容任务保留。
 
 `data/processed/metadata/` 下包含：
 
 - `metadata.csv`
+- `metadata_schema.csv`
+- `scene_conditions_template.csv`
 - `scene_stats.csv`
 - `baseline_metrics.csv`
+ - `swir2rgb_metrics.csv`（完成 SWIR-to-RGB benchmark 后生成）
 
 ## Metadata Extension
 
@@ -86,3 +86,13 @@
 - `max_registration_error`
 
 这些字段不要求在旧 7 个场景中一次性补齐，但后续采集雾天、低照度、湿表面或其他复杂退化场景时应作为采集规范。
+
+## Supplemental Low-Visibility Acquisition
+
+下一轮建议补采 2--4 个雾霾/低能见度场景，优先覆盖：
+
+- 道路远景：沥青、车辆、交通标志、远距离结构；
+- 城市建筑：玻璃、混凝土、窗框、阴影边界；
+- 工业设施：金属屋顶、管线、设备外壳。
+
+补采场景必须按 `scene_conditions_template.csv` 记录天气、能见度、湿度、温度、光照、观测角度、表面材料和配准误差。若无法获得成对晴天/雾天视角，则论文中应将这些样本表述为低能见度 stress-test 或数据扩展示例，而不是完整天气域泛化 benchmark。

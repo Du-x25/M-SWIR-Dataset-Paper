@@ -1,10 +1,14 @@
 """
 Populate the dataset release directory from processed task outputs.
+
+The release package is organized for SWIR->RGB colorization as the primary
+benchmark while preserving RGB->SWIR reverse-task products when available.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 from pathlib import Path
 
@@ -40,6 +44,18 @@ def parse_args() -> argparse.Namespace:
         help="Release directory. Defaults to <repo-root>/data/release/M-SWIR-Dataset-v1.0.",
     )
     return parser.parse_args()
+
+
+def copy_tree_if_exists(src: Path, dst: Path, pattern: str = "*") -> int:
+    if not src.exists():
+        return 0
+    dst.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for path in sorted(src.glob(pattern)):
+        if path.is_file():
+            shutil.copy2(path, dst / path.name)
+            count += 1
+    return count
 
 
 def extract_patches(tasks_dir: Path, release_dir: Path, metadata_dir: Path) -> None:
@@ -105,11 +121,49 @@ def extract_patches(tasks_dir: Path, release_dir: Path, metadata_dir: Path) -> N
     print(f"  5-band SWIR (.npy): {count}")
 
     print("\nCopying metadata...")
-    for file_name in ["metadata.csv", "scene_stats.csv", "baseline_metrics.csv"]:
+    release_metadata = release_dir / "metadata"
+    release_metadata.mkdir(parents=True, exist_ok=True)
+    for file_name in [
+        "metadata.csv",
+        "scene_stats.csv",
+        "baseline_metrics.csv",
+        "metadata_schema.csv",
+        "scene_conditions_template.csv",
+    ]:
         src = metadata_dir / file_name
         if src.exists():
-            shutil.copy2(src, release_dir / "metadata" / file_name)
+            shutil.copy2(src, release_metadata / file_name)
             print(f"  Copied {file_name}")
+
+    print("\nCopying benchmark task folders...")
+    copied_tasks: dict[str, dict[str, int]] = {}
+    for task_name in [
+        "swir2rgb_band1",
+        "swir2rgb_band2",
+        "swir2rgb_band3",
+        "swir2rgb_band4",
+        "swir2rgb_band5",
+        "swir2rgb_5band",
+    ]:
+        task_src = tasks_dir / task_name
+        copied_tasks[task_name] = {}
+        for split in ["train", "val", "test"]:
+            count = copy_tree_if_exists(task_src / split, release_dir / "tasks" / task_name / split)
+            copied_tasks[task_name][split] = count
+        print(f"  {task_name}: {copied_tasks[task_name]}")
+
+    manifest = {
+        "dataset": "M-SWIR",
+        "version": "v1.0-draft",
+        "primary_task": "SWIR_to_RGB_colorization",
+        "release_note": "Draft release manifest. Replace TODO metadata before public DOI deposition.",
+        "tasks": copied_tasks,
+        "metadata_files": sorted(path.name for path in release_metadata.glob("*")),
+        "large_data_policy": "Raw and processed image data should be deposited in Figshare or Zenodo; GitHub stores code and lightweight metadata only.",
+    }
+    with open(release_dir / "release_manifest.json", "w", encoding="utf-8") as handle:
+        json.dump(manifest, handle, indent=2, ensure_ascii=False)
+    print("  Wrote release_manifest.json")
 
     print("\nDone! Release directory populated.")
     print("\n" + "=" * 50)
