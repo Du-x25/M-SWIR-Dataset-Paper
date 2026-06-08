@@ -1,0 +1,58 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# LaTeX build files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.xdv
+paper/*.toc
+paper/*.lof
+paper/*.lot
+paper/*.nav
+paper/*.snm
+
+# Generated PDF from LaTeX
+paper/main.pdf
+
+# Data: ignore large data, keep only small metadata
+data/*
+!data/processed/
+data/processed/*
+!data/processed/metadata/
+!data/processed/metadata/**
+
+# Experiment outputs
+outputs/
+runs/
+results/
+checkpoints/
+logs/
+
+# Third-party or temporary folders
+third_party/
+external/
+tmp/
+temp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local publish snapshots / generated artifacts
+.publish_data_article_v2_*/
+artifacts/
+
+# PDFs are generated or local review files; keep source tex in Git
+*.pdf

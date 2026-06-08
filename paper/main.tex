@@ -1,0 +1,592 @@
+\documentclass[a4paper, 11pt]{article}
+
+% ----------------------------------------------------
+% 宏包引入
+% ----------------------------------------------------
+\usepackage[UTF8]{ctex}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{subcaption}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning}
+\graphicspath{{figures/}}
+
+% ----------------------------------------------------
+% 页面设置
+% ----------------------------------------------------
+\geometry{left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+\linespread{1.25}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
+
+% ----------------------------------------------------
+% 辅助命令：缺图时仍可编译
+% ----------------------------------------------------
+\newcommand{\safeincludegraphics}[2]{%
+    \IfFileExists{#1}{\includegraphics[width=\textwidth]{#1}}{%
+    \fbox{\parbox[c][4.2cm][c]{0.92\linewidth}{\centering #2\\[0.4em]\texttt{\detokenize{#1}}}}}
+}
+
+\newcommand{\placeholderbox}[2]{%
+\begin{center}
+\fbox{\parbox[c][#2][c]{0.92\linewidth}{\centering #1}}
+\end{center}}
+
+% ----------------------------------------------------
+% 标题信息
+% ----------------------------------------------------
+\title{\textbf{面向短波红外到可见光彩色化的多波段 SWIR--RGB 配对数据集}\\
+\large A Multi-Band SWIR--RGB Paired Dataset for Short-Wave Infrared to Visible Colorization}
+\author{作者姓名$^{1,*}$, 作者姓名$^{2}$ \\
+\small $^{1}$ 单位名称, 城市, 国家 \\
+\small $^{2}$ 单位名称, 城市, 国家 \\
+\small $^{*}$ 通讯作者邮箱: email@example.com}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% ----------------------------------------------------
+% 摘要
+% ----------------------------------------------------
+\begin{abstract}
+光学遥感与地面观测中的复杂退化场景通常受到雾霾散射、湿度变化、阴影遮挡和非均匀光照等因素影响，可见光图像易出现对比度下降、颜色失真和结构细节弱化。短波红外（SWIR，900--1700 nm）成像波长较长，在弱散射条件下具有较稳定的结构观测能力，同时不同地物材料在不同 SWIR 波段上呈现差异化反射与吸收响应，因此适合作为可见光彩色化、跨模态感知和复杂场景理解的数据源。然而，SWIR$\rightarrow$RGB 彩色化是一个受光照、大气传输、地物反射和传感器响应共同影响的跨光谱映射问题，需要高质量、多波段、像素级配准的数据支撑。现有公开 VIS/RGB--SWIR 数据集普遍存在窄波段覆盖不足、场景类型相对单一、跨传感器配准精度有限以及面向 SWIR$\rightarrow$RGB 任务的组织方式不够清晰等问题。
+
+针对上述不足，本文构建了 \textbf{M-SWIR（Multi-Band SWIR）数据集}。该数据集包含 7 个高分辨率原始场景，覆盖城市建筑、工业设施和道路交通三类材料结构复杂、边缘纹理丰富且适合复杂退化场景扩展的典型对象；每个场景提供 1 张 RGB 图像与 5 张 SWIR 窄波段图像，波段范围分别为 $1000\text{--}1050$ nm、$1050\text{--}1100$ nm、$1225\text{--}1275$ nm、$1525\text{--}1575$ nm 和 $1575\text{--}1625$ nm，共形成 42 张唯一原始图像及严格的一对多跨模态对应关系。经几何配准、通道标准化与同步裁剪后，数据集生成 1130 对 $256 \times 256$ 的 RGB--SWIR 配对图像块，并采用以原始场景为最小独立单元的 scene-disjoint 划分策略，避免 patch 级随机划分造成的空间泄漏。本文进一步给出面向 SWIR$\rightarrow$RGB 彩色化的推荐任务协议、元数据组织方式和数据质量验证结果，为后续复杂退化场景下的跨光谱彩色化、波段组合分析与生成模型研究提供数据基础。
+
+\par\vspace{0.5em}
+\noindent\textbf{关键词：} 短波红外，多波段成像，SWIR--RGB 配对数据集，图像彩色化，像素级配准
+\end{abstract}
+
+% ----------------------------------------------------
+% 1 引言
+% ----------------------------------------------------
+\section{引言}
+
+\subsection{复杂退化场景下的 SWIR 成像需求}
+光学遥感和地面场景观测常受到雾霾、湿度、气溶胶、阴影、逆光和非均匀照明等因素影响。对于可见光相机而言，这些因素会导致对比度下降、颜色偏移、局部过曝或暗区细节丢失，从而降低人眼解译和后续视觉算法的可靠性。短波红外（Short-Wave Infrared, SWIR）波段通常定义为 0.9 $\mu$m 至 1.7 $\mu$m 的电磁波谱范围\cite{song2024,yu2024}。与主要依赖热辐射的长波红外（LWIR）不同，SWIR 成像主要依赖目标对太阳辐射或环境光的反射，其成像机理与可见光更接近，因此能够保留较丰富的纹理细节与空间结构信息。
+
+从物理光学角度看，根据瑞利散射定律（Rayleigh Scattering），细小粒子对光波的散射强度 $I$ 与波长 $\lambda$ 的四次方近似成反比：
+\begin{equation}
+    I \propto \lambda^{-4}
+\end{equation}
+\par\indent
+由于 SWIR 的波长整体长于可见光，其受细小颗粒散射的影响通常较弱，在低能见度、远距离观测和复杂光照条件下具有潜在优势。与此同时，不同材质（如水、植被、混凝土、沥青、金属、聚合物及部分工业材料）在 SWIR 波段具有不同的反射和吸收响应，这为材料区分、波段选择和跨光谱图像生成提供了物理基础。因此，在复杂退化场景中，利用多波段 SWIR 图像恢复或辅助生成可见光 RGB 图像，是一个具有明确物理动机的跨模态问题。
+
+\subsection{SWIR 到 RGB 彩色化对数据集的要求}
+SWIR$\rightarrow$RGB 彩色化的目标不是简单提升图像观感，而是在保留 SWIR 结构清晰性和材料响应差异的基础上，恢复符合可见光语义的颜色表达。该任务受到三个因素制约。第一，单个或少量 SWIR 波段到 RGB 三通道的映射并非一一对应，同一 SWIR 灰度响应可能来自不同材料和颜色。第二，复杂天气和光照条件会改变大气透过率、地物反射率和传感器接收辐射强度，使训练样本和测试场景之间存在明显分布差异。第三，监督式彩色化要求 RGB 与 SWIR 图像具有可靠的空间对应关系，否则模型容易学习到模糊边缘和错误颜色。
+
+因此，一个可用于 SWIR$\rightarrow$RGB 彩色化研究的数据集至少应满足以下要求：其一，提供多个物理含义明确的 SWIR 窄波段，而不是仅给出宽波段灰度图；其二，覆盖具有差异化材料和结构的真实场景，便于分析波段响应与颜色恢复之间的关系；其三，保证跨传感器像素级配准质量；其四，提供清晰的数据划分协议，避免从同一原始场景裁剪出的 patch 同时进入训练集和测试集而造成空间泄漏。
+
+\subsection{现有数据集的局限性}
+尽管多模态视觉研究近年来发展迅速，高质量 VIS/RGB--SWIR 配对数据集仍然不足。现有公开 VIS--IR 相关数据大致可分为三类。第一类是可见光--热红外配对数据集，如 LLVIP~\cite{jia2021} 和 KAIST~\cite{hwang2015}，主要服务于低照度感知与行人检测任务，但其红外成像机理与反射式 SWIR 不同。第二类是可见光--近红外或其他红外数据集，如 VEDAI~\cite{razakarivony2016} 和 AVIID~\cite{aviid2023}，场景多集中于航拍或特定道路视角，难以覆盖城市建筑和工业设施中的复杂材料结构。第三类是与本文更接近的 RGB--SWIR 数据集或 SWIR 合成研究，如 RASMD~\cite{jin2025rasmd} 和 DeepSWIR~\cite{rout2019}，但已有工作通常更偏向驾驶场景或跨模态合成任务验证，对多窄波段、像素级配准和 SWIR$\rightarrow$RGB 彩色化协议的支持仍有限。
+
+总体来看，现有公开数据在光谱维度、场景覆盖、配准质量和任务组织上仍存在不足。多数数据缺少多个窄波段 SWIR 观测，难以分析不同波长下的地物反射和吸收差异；部分数据场景相对单一，不利于研究城市、工业和交通场景中的复杂材料混合；跨传感器配准误差会直接影响监督式彩色化质量；同时，许多数据集没有明确区分原始场景级统计与 patch 级样本统计，也缺少按原始场景隔离的数据划分协议。
+
+\subsection{本数据集价值}
+为缓解上述问题，本文构建 M-SWIR 数据集。本文选择城市建筑、工业设施与道路交通三类场景，并非仅出于样本展示多样性，而是基于其明确的物理和应用意义。城市建筑场景包含玻璃、混凝土、墙面、窗框和阴影边界，适合验证跨模态配准和不同材料反射差异；工业设施场景包含金属屋顶、管线、设备外壳和规则结构，能够体现 SWIR 对人造材料的响应差异；道路交通场景包含沥青路面、车辆、交通设施、植被和远近景结构，是后续雾天、低照度和复杂天气场景扩展的自然入口。
+
+与已有公开数据相比，M-SWIR 的价值体现在四个方面。首先，数据集提供 5 个 SWIR 窄波段观测，而非单一宽波段图像，能够支持波段组合、材料响应和跨光谱生成之间关系的分析。其次，数据集覆盖城市、工业和道路三类典型光学遥感/地面观测场景，包含多种表面材料、阴影和结构边缘。再次，本文以 RGB 与 SWIR 的像素级配准为核心质量目标，构建可用于监督式 SWIR$\rightarrow$RGB 彩色化的数据基础。最后，本文明确区分 42 张唯一原始图像与 1130 个裁剪 patch，并采用 scene-disjoint 划分，保证数据规模表述和实验协议的一致性。
+
+\subsection{本文贡献}
+综合来看，本文的主要贡献体现在以下三个方面。
+\begin{enumerate}
+    \item 构建了一个面向 SWIR$\rightarrow$RGB 彩色化研究的多波段 SWIR--RGB 配对数据集，包含 7 个高分辨率原始场景、5 个 SWIR 窄波段和对应 RGB 图像，弥补了现有数据在窄波段覆盖和复杂人造场景方面的不足。
+    \item 设计并整理了跨传感器几何配准、通道标准化、同步裁剪、元数据记录和 scene-disjoint 划分流程，明确区分原始场景级数据统计与 patch 级样本统计，降低空间泄漏风险。
+    \item 给出了面向 SWIR$\rightarrow$RGB 彩色化的推荐基准任务协议，并从配准质量、成像质量和跨波段材料响应差异等方面验证数据集可用性，为后续复杂退化场景扩展和生成模型研究提供基础。
+\end{enumerate}
+
+% ----------------------------------------------------
+% 2 方法
+% ----------------------------------------------------
+\section{方法}
+
+\subsection{数据采集系统设计}
+为了实现异构传感器的共视场成像，本文搭建了一套由可见光相机、短波红外相机、分光与滤光控制组件以及独立共轴平台组成的刚性成像系统，如图~\ref{fig:hardware} 所示。
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.38\textwidth}
+        \centering
+        \safeincludegraphics{vis_camera.png}{可见光采集单元占位}
+        \caption{可见光采集单元（PCO panda 4.2 sCMOS）}
+        \label{fig:vis_cam}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.38\textwidth}
+        \centering
+        \safeincludegraphics{swir_camera.png}{短波红外采集单元占位}
+        \caption{短波红外采集单元（Xenics Bobcat 640）}
+        \label{fig:swir_cam}
+    \end{subfigure}
+
+    \vspace{0.2cm}
+    \begin{subfigure}[b]{0.38\textwidth}
+        \centering
+        \safeincludegraphics{filter_wheel.png}{滤光片转轮组件占位}
+        \caption{电动滤光片转轮组件}
+        \label{fig:filter_wheel}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.38\textwidth}
+        \centering
+        \safeincludegraphics{system.jpg}{系统实物图占位}
+        \caption{共轴集成系统实物}
+        \label{fig:system_full}
+    \end{subfigure}
+
+    \caption{\small 数据采集系统硬件架构。(a)(b) 为异构成像核心单元，(c) 为多波段分光组件，(d) 展示 VIS/SWIR 共轴安装与滤光轮集成细节。}
+    \label{fig:hardware}
+\end{figure}
+
+\subsubsection{可见光采集单元}  
+可见光端采用 PCO panda 4.2 sCMOS 相机作为 RGB 成像单元。该相机配备 16-bit sCMOS 传感器，分辨率为 $2048\times2048$，像元尺寸为 $6.5\times6.5$ $\mu$m，搭配 Schneider 50 mm 定焦镜头，以保证可见光图像在空间分辨率、纹理细节与低畸变成像方面具有良好表现。该单元工作在可见光波段，可输出标准 RGB 三通道图像，作为 SWIR$\rightarrow$RGB 彩色化任务中的目标参考图像。
+
+\subsubsection{短波红外采集单元}  
+短波红外端采用 Xenics Bobcat 640 GigE 相机作为 SWIR 成像单元。该相机核心为温控 InGaAs 探测器，响应波段覆盖 $0.9\text{--}1.7$ $\mu$m，分辨率为 $640\times512$，像元尺寸为 $20$ $\mu$m。为匹配可见光相机的视场范围，SWIR 相机同样配备 50 mm 的 SWIR 优化镀膜镜头。该成像单元提供原始 SWIR 响应基础，并通过外接滤光组件实现窄波段选择。
+
+\subsubsection{分光与滤光控制组件}  
+为了获得多波段 SWIR 观测，本文在 SWIR 镜头前端集成了定制的电动滤光片转轮。转轮内安装 5 个定制带通滤光片，并通过 USB 接口与上位机通信，实现不同窄波段之间的快速切换。结合滤光片设置，本文最终采集了 $1000\text{--}1050$ nm、$1050\text{--}1100$ nm、$1225\text{--}1275$ nm、$1525\text{--}1575$ nm 和 $1575\text{--}1625$ nm 五个 SWIR 窄波段图像。
+
+\subsubsection{共轴安装与同步采集}  
+为尽可能减小视差与时序误差对跨模态配准的影响，本文将 RGB 与 SWIR 成像单元安装在同一刚性共轴平台上，并在统一控制流程下完成同步采集。该设计能够在硬件层面保证两类传感器具备较高的共视场一致性，为后续几何配准与像素级配对提供基础。
+
+\subsection{场景选择与物理因素记录}
+本文当前版本选择城市建筑、工业设施与道路交通三类场景，目标是为后续复杂退化场景下的 SWIR$\rightarrow$RGB 彩色化研究建立基础样本。三类场景分别对应不同的物理成像挑战：城市建筑包含玻璃、混凝土、墙面和阴影边界，能够检验跨传感器几何配准和局部颜色恢复；工业设施包含金属、管线、屋顶和规则结构，能够体现不同人造材料在 SWIR 波段的反射差异；道路交通场景同时包含沥青路面、车辆、标志牌、植被和远近景，是后续雾天、低照度、雨后路面和长距离观测等复杂退化条件的自然扩展对象。
+
+从光学遥感成像链路看，SWIR--RGB 配对数据的质量不仅由相机参数决定，还受到太阳辐照度、大气传输、地物反射与吸收、观测几何和天气条件共同影响。为保证数据集可追溯性，后续扩展版本建议在元数据中记录以下物理因素：
+\begin{itemize}
+    \item \textbf{空间与时间条件}：经纬度、海拔、采集日期、采集时刻、季节和目标距离。
+    \item \textbf{光照与观测几何}：太阳高度角、太阳方位角、传感器视角、顺光/侧光/逆光、阴影状态和光照强度。
+    \item \textbf{大气与天气条件}：能见度、相对湿度、温度、雾/霾/气溶胶等级、云量和是否存在雨后湿表面。
+    \item \textbf{地物材料属性}：建筑材料、沥青、金属、植被、水体或湿润表面的材料类别，以及可能影响 SWIR 响应的含水量、粗糙度和吸收特征。
+    \item \textbf{传感器与波段参数}：曝光时间、增益、位深、中心波长、带宽、滤光片透过率和镜头/探测器响应。
+\end{itemize}
+当前 7 个场景主要用于建立数据集组织、配准流程和初始任务协议；上述物理字段可作为后续面向复杂退化场景扩展时的采集规范。
+
+\subsection{波段选择策略}
+为了避开大气中的强吸收区域并兼顾成像信噪比与材料响应差异，我们选择了以下 5 个 SWIR 窄波段作为数据采集窗口：
+\begin{enumerate}
+    \item \textbf{Band 1 ($1000\text{--}1050$ nm)}：接近近红外区域，保留了较丰富的边缘与纹理信息。
+    \item \textbf{Band 2 ($1050\text{--}1100$ nm)}：具有较高的大气透过率，适合保持较稳定的成像质量。
+    \item \textbf{Band 3 ($1225\text{--}1275$ nm)}：位于水吸收带边缘，对植被及含水材料具有较高敏感性。
+    \item \textbf{Band 4 ($1525\text{--}1575$ nm)}：位于较长波长的 SWIR 区域，对部分人造材料的反射差异更为明显。
+    \item \textbf{Band 5 ($1575\text{--}1625$ nm)}：与 Band 4 相邻，可进一步补充不同材料在长波 SWIR 区域的响应信息。选取两个相邻但不重叠的窄带窗口（Band 4 与 Band 5 间距 50 nm），有助于捕捉材料在长波 SWIR 区域的精细光谱变化，为后续光谱重建与材料区分提供互补信息~\cite{li2022spectral}。
+\end{enumerate}
+
+\subsection{数据预处理}
+考虑到本研究所采集的数据来自异构传感器系统，且 RGB 与 SWIR 图像在空间分辨率、视场范围及辐射响应上存在差异，为保证后续监督式跨模态学习任务的可行性，本文构建了一套面向配对数据集生成的统一预处理流程。该流程以原始场景为基本组织单位，依次完成几何精配准、通道标准化、图像裁剪配对及数据组织，从而形成兼顾数据保真性、配对一致性与模型可用性的多波段 RGB--SWIR 数据集。根据当前数据采集结果，共有 7 个原始高分辨率场景参与构建，覆盖城市建筑、工业设施与道路交通等典型场景类型。
+
+\subsubsection{原始场景级数据组织}
+与将裁剪后的图像块直接视为独立样本不同，本文首先以原始场景为基本管理单元，对 RGB 图像与 5 个 SWIR 窄波段图像进行统一编号与归档。对于每个原始场景，均保留其对应的 RGB 图像、5 个 SWIR 单波段图像以及后续处理所需的配准结果与场景类别信息。采用场景级组织方式有助于在数据处理与实验评估阶段始终保留样本来源信息，为后续训练集、验证集和测试集划分以及数据泄漏控制提供基础。第 $i$ 个场景样本可表示为：
+\begin{equation}
+x_i=\left\{I_i^{RGB}, I_i^{SWIR,1}, I_i^{SWIR,2}, I_i^{SWIR,3}, I_i^{SWIR,4}, I_i^{SWIR,5}\right\}, \quad i=1,\dots,7
+\end{equation}
+其中，$I_i^{RGB}$ 为 RGB 图像，$I_i^{SWIR,k}$ 为第 $k$ 个 SWIR 波段图像。需要说明的是，若目录中同时包含场景文件夹和 `RGB/`、`SWIR/` 汇总副本，则文件总数可统计为 84，但唯一原始图像总数实际为 42；本文在数据统计中采用唯一原始样本口径，在训练样本统计中单独汇报裁剪后的 patch 数量。
+
+\subsubsection{文件命名规范与完整性检查}
+为了保证数据管理和程序调用的一致性，本文统一采用零填充命名规则。RGB 图像命名为 \texttt{scene\{ID\}.tif}，SWIR 图像命名为 \texttt{scene\{ID\}\_band\{K\}.tif}，其中 $K\in\{1,2,3,4,5\}$。例如，\texttt{scene03.tif} 表示第 3 个场景的 RGB 图像，\texttt{scene03\_band1.tif} 至 \texttt{scene03\_band5.tif} 表示对应的五个 SWIR 波段图像。
+
+在完整性检查中，本文要求每个场景满足：
+\begin{equation}
+    N_i^{RGB}=1,\qquad N_i^{SWIR}=5
+\end{equation}
+其中，$N_i^{RGB}$ 和 $N_i^{SWIR}$ 分别表示第 $i$ 个场景中的 RGB 图像数和 SWIR 图像数。任何缺失 RGB 或缺失 SWIR 波段的场景均不纳入正式样本统计。
+
+\subsubsection{基于 ENVI 的几何精配准}
+由于 SWIR 相机与可见光相机在视场角、成像尺度和安装位置上存在客观差异，原始同步采集图像之间通常存在明显的空间错位。为实现跨模态像素级对齐，本文采用 ENVI 软件对 RGB 图像与 5 个 SWIR 单波段图像进行几何精配准，并统一将可见光图像映射至 SWIR 坐标系。具体而言，我们在每组图像中人工选取具有清晰几何边界的地物作为控制点，包括建筑棱角、窗框边缘、道路边界、交通设施和工业结构轮廓等；随后采用多项式变换模型建立 RGB 到 SWIR 的空间映射关系，并通过检查点误差对配准结果进行校验。对于存在分幅采集的大视场场景，先完成同模态图像拼接，再进行跨模态配准。经上述处理后，各模态之间的几何误差以控制在 1 像素以内为目标；正式发布版本应保留场景与波段级检查点误差表，以支撑配准质量复核。
+
+在尺寸一致性检查方面，本文进一步验证 RGB 图像与对应 SWIR 图像在空间尺寸上的一致性：
+\begin{equation}
+    H_{RGB}=H_{SWIR,k}, \qquad W_{RGB}=W_{SWIR,k}, \quad k=1,\dots,5
+\end{equation}
+其中，$H$ 和 $W$ 分别表示图像的高度和宽度。仅保留满足全部尺寸一致性的场景用于后续处理。
+
+\subsubsection{图像通道标准化}
+在完成几何配准后，本文进一步对不同模态图像进行统一的通道标准化处理，以适配后续深度学习模型的输入需求。对于 SWIR 图像，由于其原始数据为高位深灰度响应，本文通过 Python 脚本对各波段图像执行线性灰度归一化，将原始像素强度映射到统一的 8-bit 动态范围，从而在尽量保留主要反射差异与纹理结构的同时，提升不同样本之间的数据一致性。对于 RGB 图像，本文主要进行通道顺序、位深、文件格式与颜色空间的一致化处理，并在必要时统一白平衡与亮度范围，以降低设备输出差异和色彩格式差异对跨模态学习造成的干扰。经过该步骤后，RGB 与 SWIR 图像在数据读入格式、数值范围及文件组织方式上达到统一，为后续样本生成与模型训练提供标准化输入。
+
+
+
+\subsubsection{图像裁剪与像素级配对}
+在全幅图像完成配准与标准化后，本文以处理后的场景级图像作为唯一裁剪来源，构建适用于训练、验证与测试的 patch 级配对样本。具体而言，采用固定大小为 $256 \times 256$ 的滑窗裁剪策略，对 RGB 图像与对应 SWIR 图像进行同步分块，并在裁剪过程中严格保持两者的空间坐标一致与文件索引对应，从而确保每一个 SWIR 图像块均与目标 RGB 图像块形成一一匹配关系。最终，由 7 个原始高分辨率场景共生成 1130 对 RGB--SWIR 配对样本。该处理方式既保留了原始场景中的局部纹理与材料差异，又将高分辨率整图转化为可直接用于模型训练的标准化样本单元。除 patch 级配对样本外，本文推荐构建两类面向彩色化的任务形式：其一是单波段 SWIR$\rightarrow$RGB 彩色化任务，即使用某一 SWIR 窄波段作为输入预测对应 RGB 图像；其二是多波段 SWIR$\rightarrow$RGB 彩色化任务，即将同一空间位置的 5 个 SWIR 波段堆叠为多通道输入，用于研究多波段信息对颜色恢复和结构保持的作用。
+
+\subsubsection{数据划分与元数据构建}
+需要指出的是，本文的 patch 样本来源于有限数量的原始场景，因此这些图像块之间在空间内容上存在较强相关性。若直接在 patch 层面进行随机划分，容易导致训练集与测试集之间出现空间重叠，进而高估模型性能。基于这一特点，本文建议在正式 benchmark 构建中采用基于原始场景的 scene-disjoint 划分方式，即以原始场景为单位进行训练、验证与测试集划分，从源头上避免空间泄漏问题。对于场景较少的情形，推荐采用 leave-one-scene-out 交叉验证作为主要评测协议。
+
+与此同时，为提升数据集的可追溯性与可复现性，本文为每个样本记录样本编号、原始场景、场景类别、波段、裁剪坐标、数据划分和配准误差等元数据信息，具体字段见第~\ref{sec:metadata_fields} 节。通过上述设计，数据集能够支持 SWIR$\rightarrow$RGB 彩色化、RGB$\rightarrow$SWIR 反向验证、跨模态融合和后续标注扩展等任务。
+
+总体而言，本文采用“原始场景级管理、全幅配准后裁剪、patch 级样本生成、按场景隔离评测”的处理思路。该流程在有限原始场景数量的前提下，尽可能兼顾了数据质量、样本规模与实验可信性。整体过程如图~\ref{fig:workflow} 所示。
+
+% Figure 2
+\begin{figure}[H]
+    \centering
+    \vspace{-0.6cm}
+    \tikzset{
+        startstop/.style={rectangle, rounded corners, minimum width=1.9cm, minimum height=0.65cm, text centered, draw=black, fill=red!10, font=\scriptsize},
+        process/.style={rectangle, minimum width=1.9cm, minimum height=0.65cm, text centered, draw=black, fill=blue!10, font=\scriptsize},
+        subprocess/.style={rectangle, minimum width=1.8cm, minimum height=0.5cm, text centered, draw=black, fill=purple!5, font=\tiny},
+        arrow/.style={thick,->,>=stealth},
+    }
+    \begin{tikzpicture}[node distance=0.8cm, scale=0.82]
+        \node (start) [startstop] {流程起始};
+        \node (acquisition) [process, below of=start] {同步数据采集};
+        \node (acq_sub1) [subprocess, below of=acquisition, yshift=-0.1cm] {5个SWIR波段+RGB图像};
+        \node (acq_sub2) [subprocess, below of=acq_sub1, yshift=-0.05cm] {时序误差$\leq$1 ms};
+
+        \node (registration) [process, below of=acq_sub2, yshift=-0.2cm] {图像配准与拼接};
+        \node (reg_sub1) [subprocess, below of=registration, yshift=-0.1cm] {ENVI几何配准 (RMSE$\leq$1像素)};
+        \node (reg_sub2) [subprocess, below of=reg_sub1, yshift=-0.05cm] {图像拼接+坐标统一};
+
+        \node (normalization) [process, below of=reg_sub2, yshift=-0.2cm] {图像通道标准化};
+        \node (norm_sub1) [subprocess, below of=normalization, yshift=-0.1cm] {SWIR归一化(0--255)};
+        \node (norm_sub2) [subprocess, below of=norm_sub1, yshift=-0.05cm] {RGB通道校准};
+
+        \node (cropping) [process, below of=norm_sub2, yshift=-0.2cm] {图像裁剪与配对};
+        \node (crop_sub1) [subprocess, below of=cropping, yshift=-0.1cm] {$256\times256$裁切};
+        \node (crop_sub2) [subprocess, below of=crop_sub1, yshift=-0.05cm] {像素级配对校验};
+
+        \node (split) [process, below of=crop_sub2, yshift=-0.2cm] {数据集构建与划分};
+        \node (split_sub1) [subprocess, below of=split, yshift=-0.1cm] {7个原始场景$\rightarrow$1130对样本};
+        \node (split_sub2) [subprocess, below of=split_sub1, yshift=-0.05cm] {正式benchmark建议采用scene-disjoint划分};
+
+        \node (validation) [process, below of=split_sub2, yshift=-0.2cm] {数据集有效性验证};
+        \node (val_sub1) [subprocess, below of=validation, yshift=-0.1cm] {SWIR$\rightarrow$RGB协议+辅助反向验证};
+
+        \node (end) [startstop, below of=val_sub1, yshift=-0.2cm] {最终配对数据集};
+
+        \draw [arrow] (start) -- (acquisition);
+        \draw [arrow] (acquisition) -- (acq_sub1);
+        \draw [arrow] (acq_sub1) -- (acq_sub2);
+        \draw [arrow] (acq_sub2) -- (registration);
+        \draw [arrow] (registration) -- (reg_sub1);
+        \draw [arrow] (reg_sub1) -- (reg_sub2);
+        \draw [arrow] (reg_sub2) -- (normalization);
+        \draw [arrow] (normalization) -- (norm_sub1);
+        \draw [arrow] (norm_sub1) -- (norm_sub2);
+        \draw [arrow] (norm_sub2) -- (cropping);
+        \draw [arrow] (cropping) -- (crop_sub1);
+        \draw [arrow] (crop_sub1) -- (crop_sub2);
+        \draw [arrow] (crop_sub2) -- (split);
+        \draw [arrow] (split) -- (split_sub1);
+        \draw [arrow] (split_sub1) -- (split_sub2);
+        \draw [arrow] (split_sub2) -- (validation);
+        \draw [arrow] (validation) -- (val_sub1);
+        \draw [arrow] (val_sub1) -- (end);
+    \end{tikzpicture}
+    \vspace{-0.3cm}
+    \caption{数据处理工作流：从原始传感器输出，经硬件同步、几何配准、通道标准化与裁剪配对，到最终数据集生成的全过程。}
+    \label{fig:workflow}
+\end{figure}
+
+% ----------------------------------------------------
+% 3 数据记录
+% ----------------------------------------------------
+\section{数据记录}
+M-SWIR 数据集拟上传至 Figshare 存储库（DOI: \textbf{[在此处插入 DOI 链接]}）。数据采用“场景级主数据 + patch 级配对样本 + 元数据记录”的组织方式进行存储，以同时满足数据发布、复现验证与后续扩展任务的需求。从原始场景统计角度，数据集由 7 个原始高分辨率场景构成，共包含 42 张唯一原始图像；从样本构建角度，经过几何配准、通道标准化与裁剪后，共形成 1130 对像素级配准的 RGB--SWIR 图像块。需要强调的是，原始场景而非单个 patch 才是本数据集的基本来源单位，因此本文在数据规模表述中明确区分“原始场景级统计”和“patch 级配对样本统计”，以避免目录副本或裁剪样本被误认为新增独立场景样本。
+
+\subsection{场景级数据组织}
+从数据构建逻辑上看，原始场景而非单个 patch 才是本数据集的基本来源单位。因此，可按照 \texttt{Scene\_01} 至 \texttt{Scene\_07} 的形式对 7 个原始场景进行编号，并在每个场景目录下保留对应的 RGB 图像、5 个 SWIR 单波段图像、配准结果与场景类别信息。该组织方式能够保证任一 patch 样本均可追溯至其原始场景来源，有助于后续进行 scene-disjoint 划分、误差分析和结果复现。
+
+\subsection{训练级样本组织}
+为适配深度学习训练流程，本文进一步从配准后的全幅图像中裁剪得到标准化的 patch 样本，并按照模态与波段分别存储。数据目录结构可按如下方式组织：
+\begin{itemize}
+    \item \textbf{Root/}：数据集根目录，存放完整配对样本、元数据文件与划分文件。
+    \item \textbf{raw/}：按场景组织的原始 RGB 与 SWIR 图像。
+    \item \textbf{organized/images/}：按 \texttt{sceneXX/rgb} 与 \texttt{sceneXX/swir} 重组后的标准场景目录。
+    \item \textbf{tasks/swir2rgb\_single/}：单波段 SWIR$\rightarrow$RGB 彩色化任务数据。
+    \item \textbf{tasks/swir2rgb\_multiband/}：五波段 SWIR$\rightarrow$RGB 彩色化任务数据。
+    \item \textbf{tasks/rgb2swir/}：RGB$\rightarrow$SWIR 辅助反向任务数据。
+    \item \textbf{patches/}：裁剪后的 patch 级训练样本。
+    \item \textbf{splits/}：训练集、验证集和测试集划分文件。
+    \item \textbf{metadata/}：场景元数据、波段定义表和图像统计表。
+\end{itemize}
+
+\subsection{元数据字段说明}
+\label{sec:metadata_fields}
+为了提升数据集的可追溯性、可检索性与可复现性，元数据文件至少记录以下字段：
+\begin{itemize}
+    \item \texttt{Patch\_ID}：图像块唯一编号。
+    \item \texttt{Source\_Scene\_ID}：原始场景编号。
+    \item \texttt{Scene\_Category}：场景类别（城市建筑、工业设施、道路交通）。
+    \item \texttt{Band}：SWIR 波段编号。
+    \item \texttt{Band\_Wavelength}：波段对应波长范围。
+    \item \texttt{Crop\_Coordinate}：图像块裁剪位置坐标。
+    \item \texttt{Split}：数据划分标记。
+    \item \texttt{Registration\_RMSE}：样本所属图像对的配准误差。
+    \item \texttt{Original\_File\_Name}：原始图像文件名。
+    \item \texttt{Acquisition\_Condition}：采集时间、地点、光照、天气和湿度等条件；当前版本可先记录已知字段，后续复杂退化场景扩展时应进一步补全。
+    \item \texttt{Surface\_Material}：主要地物材料类别，例如混凝土、沥青、金属、植被、玻璃或湿表面等。
+\end{itemize}
+
+\subsection{数据划分说明}
+需要特别说明的是，本文采用基于原始场景的固定划分方案。由于这些 patch 来源于有限数量的原始场景，同一场景内部裁剪得到的样本在纹理分布、结构布局和局部内容上存在较强相关性，若直接在 patch 层面进行随机划分，极易导致训练集与测试集之间出现空间重叠，从而高估模型性能。
+
+具体而言，本文使用 S1、S3、S5、S6 和 S7 作为训练集，S4 作为验证集，S2 作为测试集。该划分方式以原始场景为最小独立单元，可从源头避免空间泄漏，并作为本文实验部分的统一评测协议。表~\ref{tab:dataset_stats} 给出了当前数据集的组成统计，图~\ref{fig:samples} 展示了不同场景与波段的样本示例。
+
+\begin{table}[H]
+    \centering
+    \small
+    \scriptsize
+    \setlength{\tabcolsep}{2pt}
+    \caption{M-SWIR 数据集组成统计}
+    \label{tab:dataset_stats}
+    \begin{tabularx}{\textwidth}{c c >{\centering\arraybackslash}X c c}
+        \toprule
+        \textbf{Scene ID} & \textbf{Category} & \textbf{Original Resolution} & \textbf{Patch Number} & \textbf{Recommended Split} \\
+        \midrule
+        S1 & Urban Building & $5796\times3523$ & 286 & Train \\
+        S2 & Urban Building & $4896\times2659$ & 190 & Test \\
+        S3 & Industrial Facility & $4090\times1538$ & 90 & Train \\
+        S4 & Industrial Facility & $3706\times1560$ & 84 & Val \\
+        S5 & Road Traffic & $6885\times1539$ & 156 & Train \\
+        S6 & Road Traffic & $5003\times1536$ & 114 & Train \\
+        S7 & Road Traffic & $10820\times1495$ & 210 & Train \\
+        \midrule
+        \multicolumn{2}{c}{\textbf{Total}} & -- & \textbf{1130} & 856/84/190 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \safeincludegraphics{sample_matrix_gray.png}{数据集样本矩阵占位\\行代表不同原始场景，列代表 RGB 与 5 个 SWIR 波段}
+    \caption{数据集样本矩阵。行代表不同原始场景，列代表不同光谱波段（RGB, SWIR Band 1--5），展示了城市建筑、工业设施与道路交通场景下的数据组成与跨光谱差异。}
+    \label{fig:samples}
+\end{figure}
+
+% ----------------------------------------------------
+% 4 技术验证
+% ----------------------------------------------------
+\section{技术验证}
+为了验证数据集的质量与可用性，本文从两个层面开展技术验证。首先，对 RGB--SWIR 图像对的几何配准精度与成像质量进行定量评估；其次，给出面向 SWIR$\rightarrow$RGB 彩色化的推荐任务协议，并保留现有 RGB$\rightarrow$SWIR 反向实验作为辅助可学习性验证。
+
+\subsection{图像质量评估}
+本文从几何配准精度、图像信噪比与跨波段响应差异三个方面对数据集进行评估，相关可视化结果与统计结果分别见图~\ref{fig:registration_overlay}、图~\ref{fig:band_response} 和表~\ref{tab:quality_metrics}。
+\begin{itemize}
+    \item \textbf{配准精度}：通过计算检查点（Check Points）的均方根误差（RMSE），验证 RGB 与 SWIR 图像对之间的空间对齐质量。本文以跨传感器配准误差控制在 1 像素以内作为数据构建目标，表~\ref{tab:quality_metrics} 给出当前汇总口径下的波段级统计。正式发布版本应进一步补充各场景、各波段的控制点数量、检查点数量、RMSE 与最大误差，以便完整复核配准质量。
+    \item \textbf{成像质量}：针对 5 个 SWIR 波段，统计典型日间场景中的信噪比（SNR）、信息熵（Entropy）和平均梯度（Avg. Gradient）等指标，以验证所选波段与预处理流程能够较好保留结构信息与反射差异。
+    
+    这里，SNR 按 $20\log_{10}(\mu/\sigma)$ 计算，其中 $\mu$ 和 $\sigma$ 分别表示图像灰度均值与标准差；Entropy 由 8-bit 灰度图的 256-bin 直方图计算；Avg. Gradient 由水平与垂直方向的一阶差分幅值求平均得到。表~\ref{tab:quality_metrics} 中各项结果均为 7 个场景对应统计量的平均值。各波段平均 SNR 范围为 \textbf{12.22--15.12} dB。这表明 SWIR 图像在所有窄波段下均保持了可靠的信号质量，可满足后续跨模态学习对输入质量的基本要求。
+    \item \textbf{跨波段差异}：在植被、道路、建筑表面和工业材质区域内选取代表性 ROI，统计其在 5 个 SWIR 窄波段下的平均灰度响应，从而展示不同材料在多波段条件下的差异性。
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \parbox{0.95\textwidth}{\small
+    为更直观展示 RGB 与 SWIR 图像对之间的空间对齐质量，本文给出配准结果的可视化示例。图~\ref{fig:registration_overlay} 中，(a) 为输入 RGB 图像，(b) 为对应 SWIR Band 1 图像，(c) 为两者的伪彩色叠加结果，(d)--(f) 为关键边缘区域的局部放大图。需要说明的是，图~\ref{fig:registration_overlay} 主要用于示意跨模态图像在整体结构与局部边缘处的一致性；更严格的配准精度评估仍以控制点和检查点误差统计为准。为进一步增强配准展示的说服力，正式发布版本中将补充边缘叠加图、棋盘格拼接图及误差热图，并增加 2--3 个不同场景类别的可视化样例，以更充分呈现配准结果在复杂结构下的稳定性。
+    \vspace{0.3cm}
+    }
+
+    \includegraphics[width=\textwidth]{fig4_registration.png}
+    \caption{RGB 与 SWIR 图像对的配准可视化示例。(a) RGB 图像；(b) 对应 SWIR Band 1 图像；(c) 伪彩色叠加（R=VIS灰度, G=SWIR）；(d)--(f) 局部放大区域，用于展示关键边缘处的对齐质量。红色框标注放大区域。}
+    \label{fig:registration_overlay}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{fig5_spectral_curves.png}
+    \caption{典型材料区域在 5 个 SWIR 窄波段下的平均响应曲线。不同类别材料（建筑、道路、植被、金属屋顶）在各波段上的响应差异体现了多波段数据相较于单波段数据的潜在优势。}
+    \label{fig:band_response}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \caption{不同 SWIR 波段的图像质量与配准汇总统计}
+    \label{tab:quality_metrics}
+    \begin{tabular}{ccccc}
+        \toprule
+        \textbf{Band} & \textbf{RMSE (px)} & \textbf{SNR (dB)} & \textbf{Entropy} & \textbf{Avg. Gradient} \\
+        \midrule
+        B1 ($1000\text{--}1050$ nm) & $\leq$1.0 & 12.22 & 6.58 & 1.49 \\
+        B2 ($1050\text{--}1100$ nm) & $\leq$1.0 & 12.33 & 6.54 & 1.40 \\
+        B3 ($1225\text{--}1275$ nm) & $\leq$1.0 & 14.88 & 5.95 & 0.98 \\
+        B4 ($1525\text{--}1575$ nm) & $\leq$1.0 & 13.24 & 6.24 & 1.23 \\
+        B5 ($1575\text{--}1625$ nm) & $\leq$1.0 & 15.12 & 5.91 & 1.01 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{推荐基准任务：SWIR 到 RGB 彩色化}
+考虑到本文数据集的主要目标是支撑短波红外到可见光的颜色恢复与复杂退化场景扩展，本文推荐将 SWIR$\rightarrow$RGB 彩色化作为首要基准任务。该任务以一个或多个 SWIR 窄波段图像作为输入，以空间配准后的 RGB 图像作为监督目标，评估模型能否在保留 SWIR 结构信息的同时恢复符合可见光语义的颜色表达。
+
+推荐的输入设置包括两类：其一为单波段 SWIR$\rightarrow$RGB，即分别使用 Band 1--Band 5 中任一窄波段作为输入，分析不同波长位置对颜色恢复的影响；其二为五波段 SWIR$\rightarrow$RGB，即将五个 SWIR 窄波段堆叠为多通道输入，验证多波段信息能否降低“同灰度、异颜色”的跨光谱映射不确定性。训练、验证和测试应沿用 scene-disjoint 划分：训练集来自 S1、S3、S5、S6 和 S7，验证集来自 S4，测试集来自 S2，避免同一原始场景裁剪出的 patch 在训练集和测试集之间泄漏。
+
+对于 SWIR$\rightarrow$RGB 彩色化任务，建议同时采用像素级、结构级和颜色级指标进行评价。像素级指标可使用 PSNR 和 MAE，结构级指标可使用 SSIM~\cite{wang2004ssim}，颜色级指标可进一步采用颜色直方图相似度或感知质量指标。需要强调的是，该基准协议用于定义数据集的主要使用方向；当前版本首先完成数据构建、质量验证和任务协议整理，完整 SWIR$\rightarrow$RGB 模型结果可作为后续 benchmark 扩展。
+
+\subsection{辅助反向任务验证：RGB 到 SWIR 图像翻译}
+除推荐的 SWIR$\rightarrow$RGB 彩色化协议外，本文保留现有 RGB$\rightarrow$SWIR 图像翻译结果作为辅助反向验证。该实验的作用是检查数据集是否能够支撑配对跨模态映射学习，而不是作为本文的主要应用方向。实验采用经典的配对图像翻译模型 pix2pix~\cite{pix2pix}，输入为 $256\times256$ 的 RGB patch，目标为对应的单波段 SWIR patch 或多波段 SWIR 目标。
+
+训练采用固定的 scene-disjoint 划分：训练集来自 S1、S3、S5、S6 和 S7，验证集来自 S4，测试集来自 S2。基线模型使用官方 pix2pix 实现，生成器为 U-Net-256~\cite{ronneberger2015unet}，判别器采用默认 PatchGAN 结构；训练时 batch size 设为 4，先训练 100 个 epoch，再以线性策略衰减学习率 100 个 epoch。优化器采用 Adam，初始学习率为 0.0002，$\beta_1=0.5$，并使用默认的对抗损失与 $L_1$ 重建损失（$\lambda_{L1}=100$）。所有测试指标均在测试集 patch 级别计算，并对全部测试样本取平均。
+
+定性结果如图~\ref{fig:qualitative} 所示，定量结果见表~\ref{tab:baseline_translation}。对于评价指标，本文采用 PSNR、SSIM 和 MAE 衡量生成结果与真实 SWIR 图像之间的像素误差、结构相似性与整体灰度偏差：
+\begin{itemize}
+    \item \textbf{峰值信噪比（PSNR）}：
+    \begin{equation}
+        PSNR = 10 \cdot \log_{10} \left( \frac{MAX_I^2}{MSE} \right)
+    \end{equation}
+    \item \textbf{结构相似性（SSIM）}：衡量生成结果与参考图像在结构层面的相似程度。
+    \item \textbf{平均绝对误差（MAE）}：
+    \begin{equation}
+        MAE = \frac{1}{N} \sum_{i=1}^{N} \left| \hat{y}_i - y_i \right|
+    \end{equation}
+    \item \textbf{光谱角映射（SAM）}：对于五波段联合生成任务，进一步使用 SAM 度量预测光谱向量与真实光谱向量之间的夹角差异。
+\end{itemize}
+
+需要进一步说明的是，RGB 到多波段 SWIR 的联合预测属于欠定映射问题，其研究意义不在于必然优于单波段预测，而在于考察模型对不同 SWIR 波段之间相关性的建模能力。从当前结果看，五波段联合预测的定量指标低于代表性单波段结果，这表明联合生成任务难度更高，也从侧面说明 M-SWIR 数据集可用于构造具有挑战性的跨模态映射任务。后续正式 benchmark 应优先补充 SWIR$\rightarrow$RGB 彩色化结果。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{fig6_qualitative.png}
+    \caption{RGB$\rightarrow$SWIR 配对图像翻译任务的定性结果对比。(a) 输入 RGB 图像；(b) 生成的 SWIR 图像；(c) 真实 SWIR 参考图像；(d) 误差图或局部放大结果。}
+    \label{fig:qualitative}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{不同设置下 RGB$\rightarrow$SWIR 初步图像翻译结果}
+    \label{tab:baseline_translation}
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{输出目标 (Target)} & \textbf{PSNR (dB)} & \textbf{SSIM} & \textbf{MAE} \\
+        \midrule
+        SWIR Band 1 ($1000\text{--}1050$ nm) & 17.40 & 0.7874 & 33.83 \\
+        SWIR Band 3 ($1225\text{--}1275$ nm) & 24.67 & 0.8872 & 14.37 \\
+        SWIR Band 5 ($1575\text{--}1625$ nm) & 21.56 & 0.8420 & 21.64 \\
+        \textbf{All 5 Bands Joint Prediction} & \textbf{14.54} & \textbf{0.4601} & \textbf{44.55} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\noindent 由于当前基线实验主要用于验证数据集的可学习性，表~\ref{tab:baseline_translation} 仅展示了三个具有代表性的单波段结果（Band 1、Band 3 和 Band 5）以及五波段联合预测结果，用于体现不同光谱位置上的翻译难度差异。
+
+除任务验证外，表~\ref{tab:dataset_comparison} 进一步从配对关系、像素级配准、多波段覆盖、场景类型和红外类型等方面对比 M-SWIR 与已有公开 VIS--IR 配对数据集，说明本文数据集在多波段 SWIR 与人造复杂场景方面的补充价值。
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{M-SWIR 数据集与现有公开 VIS--IR 配对数据集对比}
+    \label{tab:dataset_comparison}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lcccccc}
+        \toprule
+        \textbf{Dataset} & \textbf{Paired} & \textbf{Pixel-aligned} & \textbf{Multi-band} & \textbf{Urban/Ind.} & \textbf{Pairs} & \textbf{IR Type} \\
+        \midrule
+        LLVIP~\cite{jia2021} & \checkmark & $\times$ & $\times$ & $\times$ & 30K & LWIR \\
+        KAIST~\cite{hwang2015} & \checkmark & $\times$ & $\times$ & $\times$ & 95K & LWIR \\
+        VEDAI~\cite{razakarivony2016} & \checkmark & $\times$ & $\times$ & $\times$ & 1.2K & NIR \\
+        AVIID~\cite{aviid2023} & \checkmark & $\times$ & $\times$ & $\times$ & 3.4K & LWIR \\
+        RASMD~\cite{jin2025rasmd} & \checkmark & \checkmark & $\times$ & $\times$ & 100K & SWIR \\
+        \textbf{M-SWIR (Ours)} & \checkmark & \checkmark & \checkmark & \checkmark & 1130 & SWIR \\
+        \bottomrule
+    \end{tabular}}
+\end{table}
+
+% ----------------------------------------------------
+% 5 使用说明
+% ----------------------------------------------------
+\section{使用说明}
+\begin{itemize}
+    \item \textbf{数据格式与读取}：所有图像均采用统一格式存储，可直接用于 PyTorch、TensorFlow 等深度学习框架中的配对数据加载。对于多波段任务，五通道 SWIR 目标可采用 TIFF stack、NumPy 数组或 MAT 文件形式保存。
+    \item \textbf{推荐应用}：本数据集适用于以下研究任务：
+    \begin{enumerate}
+        \item \textbf{跨模态图像翻译}：利用配对 RGB--SWIR 数据开展 SWIR$\rightarrow$RGB 彩色化研究，并可开展 RGB$\rightarrow$SWIR 辅助反向验证；
+        \item \textbf{跨模态图像融合}：研究 VIS 与多波段 SWIR 信息的互补表达与融合策略；
+        \item \textbf{材料与场景理解}：利用不同 SWIR 波段对材料和场景结构的响应差异，开展后续分类、分割或异常检测研究；
+        \item \textbf{多波段重建}：研究从 RGB 图像联合预测多个 SWIR 波段的光谱重建问题。
+    \end{enumerate}
+    \item \textbf{使用注意事项}：由于数据集由 7 个原始场景裁剪生成，训练与测试划分时应避免来自同一原始场景的图像块同时出现在不同子集中，以减少数据泄漏带来的性能高估，相关划分示意见附录图~\ref{fig:appendix_grid}。
+    \item \textbf{标注扩展建议}：由于 VIS 与 SWIR 已实现像素级配准，后续可以优先在 RGB 域完成框标注或语义标注，并将标注结果映射到 SWIR 域，以降低多模态标注成本。
+    \item \textbf{许可协议}：数据集采用 CC BY 4.0 许可协议发布，允许在引用本论文的前提下用于学术研究。
+\end{itemize}
+
+% ----------------------------------------------------
+% 6 代码可用性
+% ----------------------------------------------------
+\section{代码可用性}
+\begin{itemize}
+    \item \textbf{数据}：完整数据集拟通过 Figshare 发布，DOI: \texttt{[Insert DOI Link]}。
+    \item \textbf{代码}：数据预处理脚本、样本组织说明、SWIR$\rightarrow$RGB 推荐任务协议以及用于 RGB$\rightarrow$SWIR 辅助反向验证的基线实验代码将随数据集发布同步公开，链接为 \url{[Insert GitHub Link]}。
+    \item \textbf{补充说明}：本文实验所采用的 scene-disjoint 划分文件、元数据 CSV 模板与后续标注信息将在后续版本中同步发布。
+\end{itemize}
+
+% ----------------------------------------------------
+% 致谢
+% ----------------------------------------------------
+\section*{致谢}
+\begin{flushleft}
+[请在此处填写基金资助信息与致谢内容。例如：本研究受 XXX 基金项目（项目编号：XXXXXXX）资助。感谢 XXX 实验室提供的实验平台支持。]
+\end{flushleft}
+
+% ----------------------------------------------------
+% 作者贡献
+% ----------------------------------------------------
+\section*{作者贡献}
+\begin{flushleft}
+[请在此处填写各作者贡献。例如：XX 负责系统搭建与数据采集；XX 负责数据预处理与实验验证；XX 负责论文撰写与修改。所有作者均审阅并批准了最终版本。]
+\end{flushleft}
+
+% ----------------------------------------------------
+% 利益冲突声明
+% ----------------------------------------------------
+\section*{利益冲突声明}
+作者声明不存在利益冲突。
+
+% ----------------------------------------------------
+% 参考文献
+% ----------------------------------------------------
+\bibliographystyle{unsrt}
+\bibliography{refs}
+
+% ----------------------------------------------------
+% 附录
+% ----------------------------------------------------
+\appendix
+\section{Patch 划分与 Scene-Disjoint 划分示意图}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{appendix_a_grid.png}
+    \caption{Patch 划分与 scene-disjoint 数据集划分示意。每个场景的 RGB 图像上叠加 $256\times256$ 网格，绿色区域表示训练集场景（S1, S3, S5, S6, S7），蓝色表示验证集场景（S4），红色表示测试集场景（S2）。该划分方式以原始场景为单位，从源头避免空间泄漏。}
+    \label{fig:appendix_grid}
+\end{figure}
+
+\section{场景与波段级配准误差统计}
+为更细致地呈现跨模态图像之间的空间对齐质量，表~\ref{tab:appendix_registration} 给出了详细的各场景各波段配准误差统计。\par
+\textbf{[注：此处为表格结构占位，请填入最终的控制点、检查点数量与真实误差数值。]}
+
+\begin{table}[H]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \caption{场景与波段级配准误差统计表}
+    \label{tab:appendix_registration}
+    \begin{tabularx}{\textwidth}{c c c c c c >{\centering\arraybackslash}X}
+        \toprule
+        \textbf{Scene} & \textbf{Band} & \textbf{CPs} & \textbf{Check Pts.} & \textbf{RMSE} & \textbf{Max Err.} & \textbf{Mosaic / Splice} \\
+        \midrule
+        \multirow{5}{*}{S1} 
+        & Band 1 & -- & -- & $\leq 1.0$ & -- & -- \\
+        & Band 2 & -- & -- & $\leq 1.0$ & -- & -- \\
+        & Band 3 & -- & -- & $\leq 1.0$ & -- & -- \\
+        & Band 4 & -- & -- & $\leq 1.0$ & -- & -- \\
+        & Band 5 & -- & -- & $\leq 1.0$ & -- & -- \\
+        \midrule
+        \multicolumn{7}{c}{\dots (其余场景依次类推) \dots} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\end{document}

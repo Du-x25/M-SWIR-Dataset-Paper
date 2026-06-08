@@ -1,0 +1,149 @@
+# M-SWIR Project
+
+M-SWIR is a research codebase for multi-band SWIR--RGB paired dataset preparation, SWIR-to-RGB colorization protocol design, auxiliary pix2pix-based reverse-task checks, evaluation, and paper figure generation.
+
+本项目用于整理 M-SWIR 多波段 SWIR--RGB 配对数据处理流程、面向 SWIR-to-RGB 彩色化的任务协议、辅助 RGB-to-SWIR 翻译实验、评估脚本和论文素材生成流程，当前已经整理成适合长期维护和后续公开发布的研究仓库结构。
+
+## Overview
+
+This repository is organized around four practical goals:
+
+- prepare raw RGB and multi-band SWIR captures into training-ready paired task folders
+- define SWIR-to-RGB colorization protocols with scene-disjoint splits
+- keep pix2pix-based RGB-to-SWIR experiments as auxiliary reverse-task checks
+- compute evaluation metrics from generated results
+- generate figures used in the accompanying paper materials
+
+当前本地工作区已经将源码、数据、论文、第三方依赖和运行产物分层，便于继续实验，也便于后续裁剪出 GitHub 公开版本。
+
+## Highlights
+
+- Relative-path workflow: custom scripts no longer depend on fixed local absolute paths.
+- Structured workspace: source code, data, paper assets, third-party dependencies, and generated artifacts are clearly separated.
+- Reproducible entry points: data processing, training, testing, evaluation, and figure generation all have explicit script entry points.
+- Paper-ready assets: `paper/` is the single maintained LaTeX source directory.
+
+## Repository Layout
+
+- `scripts/`
+  - `data/`: dataset preprocessing and release-export helpers
+  - `eval/`: metric computation
+  - `figures/`: paper figure generation
+  - `train/`: training and testing entry scripts
+- `docs/`
+  - usage notes, project structure, and third-party dependency notes
+- `paper/`
+  - LaTeX sources and paper figures
+- `data/`
+  - local raw data, processed tasks, and release-package staging area
+- `external/`
+  - local third-party dependency checkout
+- `artifacts/`
+  - checkpoints, inference outputs, and logs
+- `patches/`
+  - project-specific notes or patches for third-party dependencies
+
+## Quick Start
+
+### 1. Process Raw Data
+
+```bash
+python scripts/data/process_dataset.py
+```
+
+默认从 `data/raw/` 读取原始场景数据，并将处理结果输出到 `data/processed/`。
+
+### 2. Export Release Package
+
+```bash
+python scripts/data/populate_release.py
+```
+
+默认将整理后的结果写入 `data/release/M-SWIR-Dataset-v1.0/`。
+
+### 3. Train Baselines
+
+```bash
+bash scripts/train/train_gpu_full.sh
+```
+
+默认依赖：
+
+- task data: `data/processed/tasks`
+- pix2pix root: `external/pytorch-CycleGAN-and-pix2pix`
+- checkpoints: `artifacts/checkpoints`
+
+Current maintained scripts mainly cover RGB-to-SWIR auxiliary reverse-task checks. For the revised paper direction, the primary formal benchmark should be SWIR-to-RGB colorization with single-band and multi-band SWIR inputs.
+
+### 4. Test and Evaluate
+
+```bash
+bash scripts/train/test_gpu_full.sh
+```
+
+该脚本默认会：
+
+- 运行多组测试任务
+- 输出推理结果到 `artifacts/results`
+- 生成指标统计
+- 生成 `paper/figures/fig6_qualitative.png`
+
+### 5. Generate Non-Inference Paper Figures
+
+```bash
+python scripts/figures/generate_figures.py
+```
+
+## Path Strategy
+
+All maintained custom scripts now follow the same path strategy:
+
+- infer the repository root from the script location
+- use repository-relative defaults
+- allow explicit override through CLI arguments or environment variables
+
+这意味着项目不再依赖固定盘符或固定机器路径，迁移到别的目录后也更容易继续运行。
+
+## Third-Party Dependency
+
+The local pix2pix dependency is kept at:
+
+- `external/pytorch-CycleGAN-and-pix2pix/`
+
+It is treated as a runtime dependency rather than part of the main project source tree. Generated outputs are redirected to:
+
+- `artifacts/checkpoints/`
+- `artifacts/results/`
+
+未来如果发布 GitHub 公开版本，建议不直接保留整个第三方仓库，而是保留获取方式和项目相关改动说明。
+
+## Recommended GitHub Scope
+
+Recommended to publish:
+
+- `README.md`
+- `.gitignore`
+- `requirements.txt`
+- `docs/`
+- `scripts/`
+- `paper/`
+- `patches/`
+
+Recommended to keep local only:
+
+- `data/`
+- `artifacts/`
+- `external/`
+
+## Citation
+
+If you use this project, please cite the corresponding paper or dataset release once the public citation information is finalized.
+
+如果后续论文或数据集正式公开，建议在这里补充正式的 BibTeX 条目。
+
+## Documentation
+
+- [Usage Guide](./docs/usage.md)
+- [Project Structure](./docs/project-structure.md)
+- [Third-Party Notes](./docs/third-party.md)
+- [Dataset Notes](./docs/dataset-notes.md)
