@@ -1,0 +1,8 @@
+Task,Train,Val,Test,Checked_Samples,Sample_Size,Left_SWIR_Gray_Diff_Max,Right_RGB_Color_Diff_Mean,Extra_Array_Check,Status
+swir2rgb_band1,856,84,190,8,512x256,0.0000,58.5614,,pass
+swir2rgb_band2,856,84,190,8,512x256,0.0000,58.5614,,pass
+swir2rgb_band3,856,84,190,8,512x256,0.0000,58.5614,,pass
+swir2rgb_band4,856,84,190,8,512x256,0.0000,58.5614,,pass
+swir2rgb_band5,856,84,190,8,512x256,0.0000,58.5614,,pass
+swir2rgb_5band,856,84,190,8,512x256,0.0000,58.5614,shape=256x256x5,pass
+swir2rgb_b124,856,84,190,8,512x256,27.8782,58.5614,,pass

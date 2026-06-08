@@ -1,0 +1,6 @@
+Model,Input,PSNR,SSIM,MAE,CIEDE2000,Edge_Consistency,LPIPS,Status
+GrayRep,B1-B5,TODO,TODO,TODO,TODO,TODO,optional,local_done
+pix2pix-U-Net256,B1-B5,TODO,TODO,TODO,TODO,TODO,optional,server_train
+pix2pix-ResNet9,B124,TODO,TODO,TODO,TODO,TODO,optional,server_train
+TFD-GAN,B124,TODO,TODO,TODO,TODO,TODO,optional,server_train
+TFD-GAN,5-band,TODO,TODO,TODO,TODO,TODO,optional,optional_server_train

@@ -1,0 +1,13 @@
+ROI_ID,Source_Scene_ID,Scene_Category,Surface_Material,Crop_X,Crop_Y,Width,Height,B1_mean,B2_mean,B3_mean,B4_mean,B5_mean,Notes
+building_01,TODO,TODO,building,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Urban facade or concrete
+building_02,TODO,TODO,building,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Urban facade or concrete
+building_03,TODO,TODO,building,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Urban facade or concrete
+road_01,TODO,TODO,road,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Asphalt or road marking
+road_02,TODO,TODO,road,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Asphalt or road marking
+road_03,TODO,TODO,road,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Asphalt or road marking
+vegetation_01,TODO,TODO,vegetation,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Tree or grass
+vegetation_02,TODO,TODO,vegetation,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Tree or grass
+vegetation_03,TODO,TODO,vegetation,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,Tree or grass
+metal_industrial_01,TODO,TODO,metal_industrial,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,"Metal roof, pipe, or facility"
+metal_industrial_02,TODO,TODO,metal_industrial,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,"Metal roof, pipe, or facility"
+metal_industrial_03,TODO,TODO,metal_industrial,TODO,TODO,64,64,TODO,TODO,TODO,TODO,TODO,"Metal roof, pipe, or facility"

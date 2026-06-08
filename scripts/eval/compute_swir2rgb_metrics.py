@@ -29,12 +29,18 @@ except ImportError as exc:  # pragma: no cover - dependency fallback is reported
 
 MODEL_NAMES = [
     ("grayrep_swir2rgb_band1", "GrayRep-B1"),
+    ("grayrep_swir2rgb_band2", "GrayRep-B2"),
+    ("grayrep_swir2rgb_band3", "GrayRep-B3"),
+    ("grayrep_swir2rgb_band4", "GrayRep-B4"),
+    ("grayrep_swir2rgb_band5", "GrayRep-B5"),
     ("pix2pix_swir2rgb_band1", "pix2pix-B1"),
     ("pix2pix_swir2rgb_band2", "pix2pix-B2"),
     ("pix2pix_swir2rgb_band3", "pix2pix-B3"),
     ("pix2pix_swir2rgb_band4", "pix2pix-B4"),
     ("pix2pix_swir2rgb_band5", "pix2pix-B5"),
-    ("resunet_swir2rgb_5band", "ResUNet-5B"),
+    ("resnet9_swir2rgb_b124", "ResNet9-B124"),
+    ("tfdgan_swir2rgb_b124", "TFD-GAN-B124"),
+    ("tfdgan_swir2rgb_5band", "TFD-GAN-5B"),
 ]
 
 
